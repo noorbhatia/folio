@@ -7,6 +7,11 @@ enum Citations {
 
     /// Keeps only valid numbers (1...evidenceCount) in each marker, and removes markers with none.
     static func clean(_ text: String, evidenceCount: Int) -> String {
+        clean(text) { $0 >= 1 && $0 <= evidenceCount }
+    }
+
+    /// Keeps only the numbers `isValid` accepts in each marker, and removes markers with none.
+    static func clean(_ text: String, isValid: (Int) -> Bool) -> String {
         var result = ""
         var last = text.startIndex
         for match in marker.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
@@ -14,7 +19,7 @@ enum Citations {
             let space = String(text[Range(match.range(at: 1), in: text)!])
             let numbers = text[Range(match.range(at: 2), in: text)!].split(separator: ",")
                 .compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
-                .filter { (1...max(evidenceCount, 1)).contains($0) && evidenceCount > 0 }
+                .filter(isValid)
             result += text[last..<whole.lowerBound]
             var unique: [Int] = []
             for n in numbers where !unique.contains(n) { unique.append(n) }
@@ -26,7 +31,7 @@ enum Citations {
 
     /// How many marker numbers `clean` would drop.
     static func invalidCount(_ text: String, evidenceCount: Int) -> Int {
-        allNumbers(in: text).filter { !(1...max(evidenceCount, 1)).contains($0) || evidenceCount == 0 }.count
+        allNumbers(in: text).filter { $0 < 1 || $0 > evidenceCount }.count
     }
 
     /// Distinct cited numbers, in order of first appearance.

@@ -86,7 +86,10 @@ public struct Answerer: Sendable {
             emit(.finished(turn(request, query: query, outcome: .searchOnly)))
             return
         }
-        try await quick(request, query: query, earlier: earlier, extra: extra, contextSize: contextSize, emit: emit)
+        switch request.mode {
+        case .quick: try await quick(request, query: query, earlier: earlier, extra: extra, contextSize: contextSize, emit: emit)
+        case .deep: try await deep(request, query: query, earlier: earlier, extra: extra, contextSize: contextSize, emit: emit)
+        }
     }
 
     // MARK: Quick
@@ -179,12 +182,12 @@ public struct Answerer: Sendable {
         }
     }
 
-    private func stream(_ prompt: String, evidenceCount: Int, maxTokens: Int, since start: ContinuousClock.Instant,
-                        emit: Emit) async throws -> (String, Double?) {
+    func stream(_ prompt: String, instructions: String = Prompts.instructions, evidenceCount: Int, maxTokens: Int,
+                since start: ContinuousClock.Instant, emit: Emit) async throws -> (String, Double?) {
         var full = ""
         var shown = ""
         var firstToken: Double?
-        for try await snapshot in model.stream(instructions: Prompts.instructions, prompt: prompt, maxTokens: maxTokens) {
+        for try await snapshot in model.stream(instructions: instructions, prompt: prompt, maxTokens: maxTokens) {
             full = snapshot
             if firstToken == nil, !snapshot.isEmpty { firstToken = Self.seconds(since: start) }
             let visible = Citations.visible(full, evidenceCount: evidenceCount)
@@ -200,8 +203,12 @@ public struct Answerer: Sendable {
 
     /// Tokens left for Evidence: the context minus instructions, the prompt scaffold, the response reserve and a 5% margin.
     func evidenceBudget(contextSize: Int, question: String, earlier: String?, reserve: Int) async throws -> Int {
-        let fixed = try await model.tokenCount(Prompts.instructions)
-            + model.tokenCount(Prompts.scaffold(question: question, earlier: earlier))
+        try await budget(contextSize: contextSize, instructions: Prompts.instructions,
+                         scaffold: Prompts.scaffold(question: question, earlier: earlier), reserve: reserve)
+    }
+
+    func budget(contextSize: Int, instructions: String, scaffold: String, reserve: Int) async throws -> Int {
+        let fixed = try await model.tokenCount(instructions) + model.tokenCount(scaffold)
         return Int(Double(contextSize) * 0.95) - fixed - reserve
     }
 
@@ -216,17 +223,21 @@ public struct Answerer: Sendable {
         if case .refusal = failure { true } else { false }
     }
 
-    private func closest(_ hits: [Hit], _ evidence: [Passage]) -> [Hit] {
+    func closest(_ hits: [Hit], _ evidence: [Passage]) -> [Hit] {
         if !hits.isEmpty { return Array(hits.prefix(3)) }
         return evidence.prefix(3).enumerated().map { Hit(passage: $1, keywordRank: nil, vectorScore: nil, fusedRank: $0 + 1, rerankScore: nil) }
     }
 
+    /// - Parameter citedOnly: keep only the Evidence the Answer cites (Deep reads can span hundreds of Passages).
     func turn(_ request: Request, query: String, outcome: Turn.Outcome, answer: String = "", evidence: [Passage] = [],
-              flags: Turn.Flags = [], coverage: Coverage? = nil, dropped: Int = 0, firstToken: Double? = nil) -> Turn {
-        Turn(id: UUID(), date: .now, question: request.question,
+              flags: Turn.Flags = [], coverage: Coverage? = nil, dropped: Int = 0, firstToken: Double? = nil,
+              citedOnly: Bool = false) -> Turn {
+        let cited = Set(Citations.numbers(in: answer))
+        return Turn(id: UUID(), date: .now, question: request.question,
              standaloneQuestion: query == request.question ? nil : query, mode: request.mode,
              tags: (request.tags ?? []).sorted { $0.rawValue < $1.rawValue }, outcome: outcome, answer: answer,
-             evidence: evidence.enumerated().map { Citation(number: $0 + 1, passage: $1) }, flags: flags,
+             evidence: evidence.enumerated().map { Citation(number: $0 + 1, passage: $1) }.filter { !citedOnly || cited.contains($0.number) },
+             flags: flags,
              coverage: coverage, droppedCitations: dropped, seconds: Self.seconds(since: request.start), firstTokenSeconds: firstToken)
     }
 
