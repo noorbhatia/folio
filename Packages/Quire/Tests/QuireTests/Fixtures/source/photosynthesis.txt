@@ -1,0 +1,11 @@
+How Photosynthesis Works
+
+Photosynthesis is the process plants, algae and some bacteria use to turn light energy into chemical energy. It takes place in chloroplasts, which contain the green pigment chlorophyll.
+
+The light-dependent reactions happen in the thylakoid membranes. Chlorophyll absorbs mostly blue and red light, and that energy splits water molecules. Splitting water releases oxygen as a by-product, which is the oxygen we breathe. The reactions also produce ATP and NADPH, short-lived energy carriers.
+
+The Calvin cycle (the light-independent reactions) takes place in the stroma, the fluid around the thylakoids. There, the enzyme RuBisCO fixes carbon dioxide from the air, and the cycle uses ATP and NADPH to build glucose.
+
+Most plants are C3 plants. In hot, dry conditions they waste energy through photorespiration. C4 plants such as maize and sugarcane first capture carbon dioxide into a four-carbon molecule in mesophyll cells and then release it near RuBisCO in bundle-sheath cells, which makes them much more efficient in heat. CAM plants such as cacti open their stomata only at night to save water.
+
+Overall, photosynthesis turns six molecules of carbon dioxide and six molecules of water into one molecule of glucose and six molecules of oxygen.

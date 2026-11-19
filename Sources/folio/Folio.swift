@@ -1,0 +1,48 @@
+import ArgumentParser
+import FolioEngine
+import Foundation
+import Quire
+
+@main
+struct Folio: AsyncParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "folio",
+        abstract: "Ask questions about your documents. Everything stays on this Mac.",
+        subcommands: [Add.self, List.self, Remove.self, Search.self, Status.self]
+    )
+}
+
+struct LibraryOptions: ParsableArguments {
+    @Option(name: .long, help: "Folio's data folder. Default: $FOLIO_HOME, or ~/Library/Application Support/Folio.")
+    var library: String?
+
+    var home: URL {
+        if let library { return URL(fileURLWithPath: (library as NSString).expandingTildeInPath) }
+        if let env = ProcessInfo.processInfo.environment["FOLIO_HOME"], !env.isEmpty {
+            return URL(fileURLWithPath: (env as NSString).expandingTildeInPath)
+        }
+        return URL.applicationSupportDirectory.appending(path: "Folio")
+    }
+
+    func open(_ configuration: Configuration = .default) throws -> Library {
+        try Library(directory: home.appending(path: "library"), configuration: configuration)
+    }
+}
+
+extension DocumentMatcher {
+    /// The Documents named by `names`, or a validation error that lists the near misses.
+    static func resolve(_ names: [String], in library: Library) async throws -> Set<DocumentID>? {
+        guard !names.isEmpty else { return nil }
+        let documents = try await library.documents()
+        var ids = Set<DocumentID>()
+        for name in names {
+            switch match(name, in: documents) {
+            case .found(let document): ids.insert(document.id)
+            case .none(let typed): throw ValidationError("No document matches “\(typed)”. See `folio list`.")
+            case .ambiguous(let typed, let names):
+                throw ValidationError("“\(typed)” matches several documents: \(names.joined(separator: ", ")). Type more of the name.")
+            }
+        }
+        return ids
+    }
+}

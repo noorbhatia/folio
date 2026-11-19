@@ -1,0 +1,19 @@
+Platform Team Meeting — October 14, 2026
+
+Attendees: Priya Raman, Marcus Chen, Sofia Alvarez, Tom Okafor
+
+Decisions
+1. The team will migrate all services to Swift 6 strict concurrency by the end of Q1 2027. Priya Raman owns the migration plan.
+2. The staging environment moves to the new cluster on November 3. Marcus Chen owns the cutover.
+3. Budget for the observability tooling (up to $40,000 per year) is approved.
+
+Discussion
+Sofia raised that flaky integration tests waste about four engineer-hours a week. The team agreed to quarantine flaky tests automatically after three failures in a week.
+Tom proposed weekly architecture office hours on Thursdays at 3 p.m.
+
+Action items
+- Priya: share the Swift 6 migration plan by October 28.
+- Marcus: write the cluster cutover runbook.
+- Sofia: build the flaky-test quarantine job.
+
+Next meeting: October 28, 2026 at 10 a.m.
