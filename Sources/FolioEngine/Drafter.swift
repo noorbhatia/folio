@@ -8,15 +8,15 @@ public enum Drafter {
         without seeing the passage, and be answerable from it. Output only the question.
         """
 
+    static let maxTokens = 80
+
     public static func draft(_ count: Int, from library: Library, model: any LanguageModelPort,
                              progress: @Sendable (Int, Int) -> Void = { _, _ in }) async throws -> GoldenSet {
         var items: [GoldenSet.Item] = []
         let passages = try await library.samplePassages(count)
         for (index, passage) in passages.enumerated() {
             progress(index + 1, passages.count)
-            var question = ""
-            for try await snapshot in model.stream(instructions: instructions, prompt: passage.text, maxTokens: 80) { question = snapshot }
-            question = question.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\"“”")))
+            let question = try await model.complete(instructions: instructions, prompt: passage.text, maxTokens: maxTokens).trimmingQuotes
             guard !question.isEmpty, !Citations.isNotFound(question) else { continue }
             items.append(GoldenSet.Item(q: question, expect: [.init(doc: passage.documentName, page: passage.anchor.page, quote: quote(passage.text))]))
         }

@@ -29,7 +29,11 @@ public struct Coverage: Codable, Sendable, Equatable {
 
 /// One Question and its Answer.
 public struct Turn: Codable, Sendable, Identifiable {
-    public enum Outcome: String, Codable, Sendable { case answered, notFound, searchOnly, refused }
+    public enum Outcome: String, Codable, Sendable {
+        case answered, notFound, searchOnly, refused
+        /// A Deep read was stopped before it found anything relevant.
+        case stopped
+    }
 
     public struct Flags: OptionSet, Codable, Sendable {
         public let rawValue: Int

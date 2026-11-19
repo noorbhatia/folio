@@ -25,6 +25,14 @@ public struct Answerer: Sendable {
     static let quickLimit = 30
     static let quickMaxPassages = 8
     static let quickReserve = 800
+    static let rewriteMaxTokens = 120
+    /// How many Passages to show alongside Not Found, a refusal or an uncited Answer.
+    static let closestCount = 3
+    /// Context left unused, against tokenizer surprises.
+    static let budgetMargin = 0.95
+    /// WordPiece tokens are converted to model tokens pessimistically, plus room for each "[n] name, page p:" header.
+    static let estimateFactor = 1.2
+    static let headerTokens = 16
 
     public init(library: Library, model: any LanguageModelPort, threshold: Float = Library.suggestedNotFoundThreshold) {
         (self.library, self.model, self.threshold) = (library, model, threshold)
@@ -95,13 +103,14 @@ public struct Answerer: Sendable {
     // MARK: Quick
 
     private func quick(_ request: Request, query: String, earlier: String?, extra: [PassageID], contextSize: Int, emit: Emit) async throws {
-        let budget = try await evidenceBudget(contextSize: contextSize, question: query, earlier: earlier, reserve: Self.quickReserve)
+        let budget = try await budget(contextSize: contextSize, instructions: Prompts.instructions,
+                                      scaffold: Prompts.scaffold(question: query, earlier: earlier), reserve: Self.quickReserve)
         var flags: Turn.Flags = []
         var evidence: [Passage] = []
         var hits: [Hit] = []
         if let tags = request.tags {
             let whole = try await library.passages(of: tags)
-            if !whole.isEmpty, whole.reduce(0, { $0 + Self.estimate($1) }) <= budget {
+            if try await fitsWhole(whole, question: query, earlier: earlier, budget: budget, contextSize: contextSize) {
                 evidence = whole
                 flags.insert(.wholeDocument)
             } else {
@@ -110,10 +119,10 @@ public struct Answerer: Sendable {
         }
         if !flags.contains(.wholeDocument) {
             hits = try await library.search(query, in: request.tags, limit: Self.quickLimit, include: extra)
-            guard let top = hits.first?.rerankScore, top >= threshold else {
-                emit(.notFound(closest: Array(hits.prefix(3))))
-                emit(.finished(turn(request, query: query, outcome: .notFound)))
-                return
+            // Untagged Questions must clear τ. Tagged ones go to the model anyway: the user chose those Documents,
+            // and the model can still answer NOT_FOUND.
+            guard let top = hits.first?.rerankScore, request.tags != nil || top >= threshold else {
+                return notFound(request, query: query, closest: Array(hits.prefix(Self.closestCount)), emit: emit)
             }
             var used = 0
             for hit in hits where evidence.count < Self.quickMaxPassages {
@@ -128,21 +137,22 @@ public struct Answerer: Sendable {
                         reserve: Self.quickReserve, emit: emit)
     }
 
+    /// Whether `passages` fit whole: first by estimate, then by an exact count of the real prompt.
+    private func fitsWhole(_ passages: [Passage], question: String, earlier: String?, budget: Int, contextSize: Int) async throws -> Bool {
+        guard !passages.isEmpty, passages.reduce(0, { $0 + Self.estimate($1) }) <= budget else { return false }
+        let exact = try await model.tokenCount(Prompts.instructions)
+            + model.tokenCount(Prompts.answer(question: question, evidence: passages, earlier: earlier))
+        return exact + Self.quickReserve <= Int(Double(contextSize) * Self.budgetMargin)
+    }
+
     // MARK: Follow-ups
 
     /// The follow-up rewritten so it makes sense without the Thread, or unchanged if the model can't help.
     private func standalone(_ question: String, earlier: String) async -> String {
-        var rewritten = ""
-        do {
-            for try await snapshot in model.stream(instructions: Prompts.rewriteInstructions,
-                                                   prompt: Prompts.rewrite(question: question, earlier: earlier), maxTokens: 120) {
-                rewritten = snapshot
-            }
-        } catch {
-            return question
-        }
-        let cleaned = rewritten.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\"“”")))
-        return cleaned.isEmpty || Citations.isNotFound(cleaned) ? question : cleaned
+        let rewritten = (try? await model.complete(instructions: Prompts.rewriteInstructions,
+                                                    prompt: Prompts.rewrite(question: question, earlier: earlier),
+                                                    maxTokens: Self.rewriteMaxTokens))?.trimmingQuotes ?? ""
+        return rewritten.isEmpty || Citations.isNotFound(rewritten) ? question : rewritten
     }
 
     static func shorten(_ text: String, to characters: Int) -> String {
@@ -161,9 +171,7 @@ public struct Answerer: Sendable {
             do {
                 let (raw, firstToken) = try await stream(prompt, evidenceCount: evidence.count, maxTokens: reserve, since: request.start, emit: emit)
                 if Citations.isNotFound(raw) {
-                    emit(.notFound(closest: closest(hits, evidence)))
-                    emit(.finished(turn(request, query: query, outcome: .notFound, evidence: evidence, flags: flags, coverage: coverage)))
-                    return
+                    return notFound(request, query: query, closest: closest(hits, evidence), flags: flags, coverage: coverage, emit: emit)
                 }
                 let answer = Citations.clean(raw, evidenceCount: evidence.count).trimmingCharacters(in: .whitespacesAndNewlines)
                 if Citations.numbers(in: answer).isEmpty { flags.insert(.uncited) }
@@ -201,20 +209,15 @@ public struct Answerer: Sendable {
 
     // MARK: Budget
 
-    /// Tokens left for Evidence: the context minus instructions, the prompt scaffold, the response reserve and a 5% margin.
-    func evidenceBudget(contextSize: Int, question: String, earlier: String?, reserve: Int) async throws -> Int {
-        try await budget(contextSize: contextSize, instructions: Prompts.instructions,
-                         scaffold: Prompts.scaffold(question: question, earlier: earlier), reserve: reserve)
-    }
-
+    /// Tokens left for Passages: the context minus the instructions, the prompt scaffold, the response reserve and a margin.
     func budget(contextSize: Int, instructions: String, scaffold: String, reserve: Int) async throws -> Int {
         let fixed = try await model.tokenCount(instructions) + model.tokenCount(scaffold)
-        return Int(Double(contextSize) * 0.95) - fixed - reserve
+        return Int(Double(contextSize) * Self.budgetMargin) - fixed - reserve
     }
 
-    /// WordPiece tokens × 1.2 plus the "[n] name, page p:" header: a deliberate over-estimate of the model's tokens.
+    /// A deliberate over-estimate of a Passage's tokens in the model's prompt.
     static func estimate(_ passage: Passage) -> Int {
-        Int((Double(passage.tokenCount) * 1.2).rounded(.up)) + 16
+        Int((Double(passage.tokenCount) * estimateFactor).rounded(.up)) + headerTokens
     }
 
     // MARK: Helpers
@@ -224,8 +227,16 @@ public struct Answerer: Sendable {
     }
 
     func closest(_ hits: [Hit], _ evidence: [Passage]) -> [Hit] {
-        if !hits.isEmpty { return Array(hits.prefix(3)) }
-        return evidence.prefix(3).enumerated().map { Hit(passage: $1, keywordRank: nil, vectorScore: nil, fusedRank: $0 + 1, rerankScore: nil) }
+        if !hits.isEmpty { return Array(hits.prefix(Self.closestCount)) }
+        return evidence.prefix(Self.closestCount).enumerated().map {
+            Hit(passage: $1, keywordRank: nil, vectorScore: nil, fusedRank: $0 + 1, rerankScore: nil)
+        }
+    }
+
+    /// Ends an Answer as Not Found: the closest Passages, then the Turn.
+    func notFound(_ request: Request, query: String, closest: [Hit], flags: Turn.Flags = [], coverage: Coverage? = nil, emit: Emit) {
+        emit(.notFound(closest: closest))
+        emit(.finished(turn(request, query: query, outcome: .notFound, flags: flags, coverage: coverage)))
     }
 
     /// - Parameter citedOnly: keep only the Evidence the Answer cites (Deep reads can span hundreds of Passages).

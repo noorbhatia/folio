@@ -106,4 +106,31 @@ struct DeepAnswerTests {
         #expect(used <= Self.tinyContext)
         #expect(turn.outcome == .answered)
     }
+
+    @Test func aReduceThatOverflowsIsCondensedAndRetried() async throws {
+        // A realistic context, so the up-front size check passes and only the call itself overflows.
+        let model = ScriptedLanguageModel(contextSize: 8192) { call, _ in
+            if Self.isMap(call) { return Self.reply(call) }
+            if Self.isCondense(call) { return "- A merged finding [1]" }
+            // The first reduce overflows; the retry, after condensing, fits.
+            if call.prompt.contains("A fact from passage 2") { throw LanguageModelFailure.contextSizeExceeded }
+            return "Here is what the documents say [1]."
+        }
+        let lease = try await TestLibrary.shared.id(of: "lease.pdf")
+        let turn = try #require(try await collect(answerer(model).answer("summarize this lease", tags: [lease], mode: .deep)).finishedTurn)
+        #expect(model.calls.filter(Self.isReduce).count == 2)
+        #expect(model.calls.contains(where: Self.isCondense))
+        #expect(turn.outcome == .answered)
+    }
+
+    @Test func stoppingBeforeAnythingIsReadIsNotReportedAsNotFound() async throws {
+        let stop = StopReading()
+        stop.request()
+        let model = ScriptedLanguageModel(contextSize: Self.tinyContext) { call, _ in Self.reply(call) }
+        let lease = try await TestLibrary.shared.id(of: "lease.pdf")
+        let events = try await collect(answerer(model).answer("summarize this lease", tags: [lease], mode: .deep, stopReading: stop))
+        #expect(!events.isNotFound)
+        #expect(events.finishedTurn?.outcome == .stopped)
+        #expect(model.calls.isEmpty)
+    }
 }

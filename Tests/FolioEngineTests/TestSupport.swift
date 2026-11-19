@@ -14,12 +14,14 @@ final class ScriptedLanguageModel: LanguageModelPort {
 
     let contextSize: Int
     let available: Bool
+    let bytesPerToken: Int
     private let respond: @Sendable (Call, Int) throws -> String
     private let log = Mutex<[Call]>([])
 
     /// `respond` gets the call and its 0-based index.
-    init(contextSize: Int = 8192, available: Bool = true, respond: @escaping @Sendable (Call, Int) throws -> String) {
-        (self.contextSize, self.available, self.respond) = (contextSize, available, respond)
+    init(contextSize: Int = 8192, available: Bool = true, bytesPerToken: Int = 4,
+         respond: @escaping @Sendable (Call, Int) throws -> String) {
+        (self.contextSize, self.available, self.bytesPerToken, self.respond) = (contextSize, available, bytesPerToken, respond)
     }
 
     convenience init(contextSize: Int = 8192, reply: String) {
@@ -32,7 +34,7 @@ final class ScriptedLanguageModel: LanguageModelPort {
         available ? .available(contextSize: contextSize) : .unavailable(reason: "modelNotReady")
     }
 
-    func tokenCount(_ text: String) async throws -> Int { (text.utf8.count + 3) / 4 }
+    func tokenCount(_ text: String) async throws -> Int { (text.utf8.count + bytesPerToken - 1) / bytesPerToken }
 
     func stream(instructions: String, prompt: String, maxTokens: Int) -> AsyncThrowingStream<String, Error> {
         let call = Call(instructions: instructions, prompt: prompt, maxTokens: maxTokens)

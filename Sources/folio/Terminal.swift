@@ -33,7 +33,7 @@ enum Terminal {
         FileHandle.standardError.write(Data((red("error: ") + message + "\n").utf8))
     }
 
-    static func snippet(_ text: String, _ length: Int = 160) -> String {
+    static func excerpt(_ text: String, _ length: Int = 160) -> String {
         text.count <= length ? text : String(text.prefix(length - 1)) + "…"
     }
 }

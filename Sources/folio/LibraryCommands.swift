@@ -17,7 +17,7 @@ struct Add: AsyncParsableCommand {
         let clock = ContinuousClock()
         let start = clock.now
         var (indexed, unsupported, duplicates, failed, passages) = (0, 0, 0, 0, 0)
-        for try await event in library.add(paths.map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath) }) {
+        for try await event in library.add(paths.map(LibraryOptions.url)) {
             switch event {
             case .skipped(let path, let reason):
                 unsupported += 1
@@ -115,7 +115,7 @@ struct Search: AsyncParsableCommand {
             if let k = hit.keywordRank { scores.append("bm25 #\(k)") }
             if let v = hit.vectorScore { scores.append("cos \(String(format: "%.3f", v))") }
             print(Terminal.bold("\(rank + 1). \(hit.passage.documentName)\(page)") + Terminal.dim("  " + scores.joined(separator: " · ")))
-            print("   " + Terminal.snippet(hit.passage.text, 220))
+            print("   " + Terminal.excerpt(hit.passage.text, 220))
         }
         print(Terminal.dim("\(hits.count) candidates in \(elapsed.formatted(.units(allowed: [.milliseconds])))"))
     }

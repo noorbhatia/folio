@@ -20,9 +20,7 @@ extension Answerer {
         } else {
             hits = try await library.search(query, limit: Self.deepLimit, include: extra)
             guard let top = hits.first?.rerankScore, top >= threshold else {
-                emit(.notFound(closest: Array(hits.prefix(3))))
-                emit(.finished(turn(request, query: query, outcome: .notFound)))
-                return
+                return notFound(request, query: query, closest: Array(hits.prefix(Self.closestCount)), emit: emit)
             }
             // The most relevant Passages that fit the batch cap, regrouped in document order so batches read coherently.
             var selected: [Passage] = []
@@ -38,9 +36,7 @@ extension Answerer {
         }
         let evidence = batches.flatMap { $0 }
         guard !evidence.isEmpty else {
-            emit(.notFound(closest: Array(hits.prefix(3))))
-            emit(.finished(turn(request, query: query, outcome: .notFound)))
-            return
+            return notFound(request, query: query, closest: Array(hits.prefix(Self.closestCount)), emit: emit)
         }
 
         // Map: Findings from each batch, cited with global Passage numbers.
@@ -56,7 +52,7 @@ extension Answerer {
             let numbers = first...(first + batch.count - 1)
             first += batch.count
             do {
-                let raw = try await complete(instructions: Prompts.mapInstructions,
+                let raw = try await model.complete(instructions: Prompts.mapInstructions,
                                              prompt: Prompts.map(question: query, passages: batch, numberedFrom: numbers.lowerBound),
                                              maxTokens: Self.mapReserve)
                 findings += Self.findings(in: raw, numbers: numbers)
@@ -70,12 +66,14 @@ extension Answerer {
         let coverage = Coverage(passages: read.count, documents: Set(read.map(\.documentID)).count,
                                 batches: attempted, totalBatches: batches.count, refusedBatches: refused)
         guard !findings.isEmpty else {
-            emit(.notFound(closest: closest(hits, evidence)))
-            emit(.finished(turn(request, query: query, outcome: .notFound, flags: flags, coverage: coverage)))
-            return
+            if flags.contains(.partial) {  // stopped before anything relevant was read: not the same as Not Found
+                emit(.finished(turn(request, query: query, outcome: .stopped, flags: flags, coverage: coverage)))
+                return
+            }
+            return notFound(request, query: query, closest: closest(hits, evidence), flags: flags, coverage: coverage, emit: emit)
         }
 
-        // Reduce: condense the Findings until they fit, then write the Answer.
+        // Reduce: condense the Findings until they fit, then write the Answer (condensing again if it still overflows).
         let reduceBudget = try await budget(contextSize: contextSize, instructions: Prompts.reduceInstructions,
                                             scaffold: Prompts.reduce(question: query, findings: [], earlier: earlier), reserve: Self.reduceReserve)
         var notes = findings
@@ -83,20 +81,26 @@ extension Answerer {
             notes = try await condense(notes, question: query, budget: reduceBudget, evidenceCount: evidence.count)
         }
         do {
-            let (raw, firstToken) = try await stream(Prompts.reduce(question: query, findings: notes, earlier: earlier),
-                                                     instructions: Prompts.reduceInstructions, evidenceCount: evidence.count,
-                                                     maxTokens: Self.reduceReserve, since: request.start, emit: emit)
+            var reduced: (raw: String, firstToken: Double?)?
+            while reduced == nil {
+                do {
+                    reduced = try await stream(Prompts.reduce(question: query, findings: notes, earlier: earlier),
+                                               instructions: Prompts.reduceInstructions, evidenceCount: evidence.count,
+                                               maxTokens: Self.reduceReserve, since: request.start, emit: emit)
+                } catch LanguageModelFailure.contextSizeExceeded where notes.count > 1 {
+                    notes = try await condense(notes, question: query, budget: reduceBudget, evidenceCount: evidence.count)
+                }
+            }
+            let (raw, firstToken) = reduced!
             if Citations.isNotFound(raw) {
-                emit(.notFound(closest: closest(hits, evidence)))
-                emit(.finished(turn(request, query: query, outcome: .notFound, flags: flags, coverage: coverage)))
-                return
+                return notFound(request, query: query, closest: closest(hits, evidence), flags: flags, coverage: coverage, emit: emit)
             }
             let answer = Citations.clean(raw, evidenceCount: evidence.count).trimmingCharacters(in: .whitespacesAndNewlines)
             if Citations.numbers(in: answer).isEmpty { flags.insert(.uncited) }
             emit(.finished(turn(request, query: query, outcome: .answered, answer: answer, evidence: evidence, flags: flags,
                                 coverage: coverage, dropped: Citations.invalidCount(raw, evidenceCount: evidence.count),
                                 firstToken: firstToken, citedOnly: true)))
-        } catch let failure as LanguageModelFailure where failure != .contextSizeExceeded {
+        } catch let failure as LanguageModelFailure {
             emit(.refused(reason: failure.description, closest: closest(hits, evidence)))
             emit(.finished(turn(request, query: query, outcome: .refused, flags: flags, coverage: coverage)))
         }
@@ -114,19 +118,12 @@ extension Answerer {
         }
         var merged: [String] = []
         for group in groups {
-            let raw = try? await complete(instructions: Prompts.condenseInstructions,
+            let raw = try? await model.complete(instructions: Prompts.condenseInstructions,
                                           prompt: Prompts.condense(question: question, findings: group), maxTokens: Self.mapReserve)
             let lines = raw.map { Self.findings(in: $0, numbers: 1...evidenceCount) } ?? []
             merged += lines.isEmpty || lines.count >= group.count ? Array(group.prefix(max(1, group.count / 2))) : lines
         }
         return merged.count < notes.count ? merged : Array(notes.prefix(max(1, notes.count / 2)))
-    }
-
-    /// The whole response of one call, without streaming it to the user.
-    private func complete(instructions: String, prompt: String, maxTokens: Int) async throws -> String {
-        var text = ""
-        for try await snapshot in model.stream(instructions: instructions, prompt: prompt, maxTokens: maxTokens) { text = snapshot }
-        return text
     }
 
     /// "- fact [n]" lines, with Citations limited to `numbers`; nothing for NONE.

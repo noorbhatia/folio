@@ -40,12 +40,12 @@ struct BERTModel: Sendable {
         let maxBatch = functions.map(\.spec.batch).max() ?? 1
         var next = 0
         while next < order.count {
-            let chunk = Array(order[next..<min(next + maxBatch, order.count)])
-            let longest = rows[chunk.last!].ids.count
-            let (spec, function) = try pick(rows: chunk.count, length: longest)
-            let outputs = try await run(function, spec: spec, rows: chunk.map { rows[$0] })
-            for (row, index) in chunk.enumerated() { results[index] = outputs[row] }
-            next += chunk.count
+            let batch = Array(order[next..<min(next + maxBatch, order.count)])
+            let longest = rows[batch.last!].ids.count
+            let (spec, function) = try pick(rows: batch.count, length: longest)
+            let outputs = try await run(function, spec: spec, rows: batch.map { rows[$0] })
+            for (row, index) in batch.enumerated() { results[index] = outputs[row] }
+            next += batch.count
         }
         return results
     }

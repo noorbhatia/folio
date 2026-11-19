@@ -24,6 +24,11 @@ struct LibraryOptions: ParsableArguments {
         return URL.applicationSupportDirectory.appending(path: "Folio")
     }
 
+    var threads: ThreadStore { ThreadStore(directory: home.appending(path: "threads")) }
+
+    /// A user-typed path, with ~ expanded.
+    static func url(_ path: String) -> URL { URL(fileURLWithPath: (path as NSString).expandingTildeInPath) }
+
     func open(_ configuration: Configuration = .default) throws -> Library {
         try Library(directory: home.appending(path: "library"), configuration: configuration)
     }

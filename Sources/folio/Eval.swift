@@ -28,7 +28,7 @@ struct Eval: AsyncParsableCommand {
     func run() async throws {
         if let draft { return try await drafting(draft) }
         guard let golden else { throw ValidationError("Give a Golden Set (.jsonl), or --draft <n> to make one.") }
-        let set = try GoldenSet(contentsOf: URL(fileURLWithPath: (golden as NSString).expandingTildeInPath))
+        let set = try GoldenSet(contentsOf: LibraryOptions.url(golden))
         var configuration = Configuration()
         configuration.fusion = fuseRetrieval ? .rerankAndRetrieval : .rerankOnly
         configuration.nameWeight = nameWeight
@@ -38,21 +38,16 @@ struct Eval: AsyncParsableCommand {
         if let passageTokens { configuration.passageTokens = passageTokens }
         configuration.titlePrefix = titlePrefix
 
-        let library: Library
+        let scratch = FileManager.default.temporaryDirectory.appending(path: "folio-eval-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let library = try docs == nil ? options.open(configuration) : Library(directory: scratch, configuration: configuration)
         if let docs {
-            let scratch = FileManager.default.temporaryDirectory.appending(path: "folio-eval-\(UUID().uuidString)")
-            defer { try? FileManager.default.removeItem(at: scratch) }
-            library = try Library(directory: scratch, configuration: configuration)
             Terminal.progress("Indexing \(docs)…")
-            for try await _ in library.add([URL(fileURLWithPath: (docs as NSString).expandingTildeInPath)]) {}
+            for try await _ in library.add([LibraryOptions.url(docs)]) {}
             Terminal.clearProgress()
-            try await report(set, library)
-            if answers { try await answerReport(set, library) }
-        } else {
-            library = try options.open(configuration)
-            try await report(set, library)
-            if answers { try await answerReport(set, library) }
         }
+        try await report(set, library)
+        if answers { try await answerReport(set, library) }
     }
 
     private func report(_ set: GoldenSet, _ library: Library) async throws {
@@ -96,7 +91,7 @@ struct Eval: AsyncParsableCommand {
         let set = try await Drafter.draft(count, from: options.open(), model: model) { Terminal.progress("Drafting \($0)/\($1)…") }
         Terminal.clearProgress()
         if let golden {
-            try set.jsonl().write(toFile: (golden as NSString).expandingTildeInPath, atomically: true, encoding: .utf8)
+            try set.jsonl().write(to: LibraryOptions.url(golden), atomically: true, encoding: .utf8)
             print("Wrote \(set.items.count) questions to \(golden). Check each one, fix or delete bad ones, and replace the EDIT ME lines.")
         } else {
             print(set.jsonl(), terminator: "")

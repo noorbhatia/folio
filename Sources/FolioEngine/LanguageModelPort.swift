@@ -13,7 +13,21 @@ public protocol LanguageModelPort: Sendable {
 
 extension LanguageModelPort {
     public func prewarm(instructions: String) {}
+
+    /// The whole response, without streaming it to anyone.
+    func complete(instructions: String, prompt: String, maxTokens: Int) async throws -> String {
+        var text = ""
+        for try await snapshot in stream(instructions: instructions, prompt: prompt, maxTokens: maxTokens) { text = snapshot }
+        return text
+    }
 }
+
+extension String {
+    /// Without surrounding whitespace or quotation marks (models like to quote what they write).
+    var trimmingQuotes: String { trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\"“”"))) }
+}
+
+import Foundation
 
 /// Whether the model can answer right now.
 public enum ModelAvailability: Sendable, Equatable {

@@ -34,6 +34,7 @@ struct AnswerPrinter {
             printClosest(closest, heading: "Closest passages")
         case .finished(let turn):
             Terminal.clearProgress()
+            if turn.outcome == .stopped { print(Terminal.yellow("Stopped before anything relevant was read.")) }
             guard turn.outcome == .answered else { return }
             emit(turn.answer)
             print("\n")
@@ -94,11 +95,11 @@ struct AnswerPrinter {
 
     static func source(_ citation: Citation) -> String {
         Terminal.cyan("[\(citation.number)]") + " " + location(citation.documentName, citation.anchor)
-            + Terminal.dim(" — “\(Terminal.snippet(citation.text, 140))”")
+            + Terminal.dim(" — “\(Terminal.excerpt(citation.text, 140))”")
     }
 
     static func passage(_ passage: Passage) -> String {
-        "• " + location(passage.documentName, passage.anchor) + Terminal.dim(" — “\(Terminal.snippet(passage.text, 140))”")
+        "• " + location(passage.documentName, passage.anchor) + Terminal.dim(" — “\(Terminal.excerpt(passage.text, 140))”")
     }
 
     static func location(_ name: String, _ anchor: Anchor) -> String {

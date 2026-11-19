@@ -114,4 +114,25 @@ struct AnswererTests {
         #expect(closest?.isEmpty == false)
         #expect(events.finishedTurn?.outcome == .refused)
     }
+
+    @Test func aTaggedQuestionIsAnsweredEvenWhenItsScoresAreLow() async throws {
+        // The user chose the document, so a vague request about it goes to the model rather than straight to Not Found.
+        let model = ScriptedLanguageModel(contextSize: 1400, reply: "The lease covers rent, deposit and pets [1].")
+        let lease = try await TestLibrary.shared.id(of: "lease.pdf")
+        let turn = try #require(try await collect(answerer(model).answer("give me an overview", tags: [lease])).finishedTurn)
+        #expect(turn.flags.contains(.searchedWithinTags))
+        #expect(model.calls.count == 1)
+        #expect(turn.outcome == .answered)
+    }
+
+    @Test func checksTheExactTokenCountBeforeSendingADocumentWhole() async throws {
+        // One byte per token: the WordPiece estimate says the lease fits, but the exact count says it doesn't.
+        let model = ScriptedLanguageModel(contextSize: 4000, bytesPerToken: 1) { _, _ in "Sixty days' notice [1]." }
+        let lease = try await TestLibrary.shared.id(of: "lease.pdf")
+        let turn = try #require(try await collect(answerer(model).answer("When can I end the lease early?", tags: [lease])).finishedTurn)
+        #expect(turn.flags.contains(.searchedWithinTags))
+        #expect(!turn.flags.contains(.wholeDocument))
+        #expect(model.calls.count == 1, "no call should be spent discovering the overflow")
+        #expect(turn.outcome == .answered)
+    }
 }

@@ -26,7 +26,7 @@ struct Chat: AsyncParsableCommand {
 
     func run() async throws {
         let library = try options.open()
-        let store = ThreadStore(directory: options.home.appending(path: "threads"))
+        let store = options.threads
         var thread = try resume.map { try store.load($0) } ?? Thread()
         var mode: Mode = deep ? .deep : .quick
         let model = AppleLanguageModel()
@@ -103,23 +103,26 @@ struct Chat: AsyncParsableCommand {
     private func printThreads(_ store: ThreadStore) throws {
         let threads = try store.list()
         if threads.isEmpty { print(Terminal.dim("No saved threads yet.")) }
-        for thread in threads.prefix(15) { print(Threads.line(thread)) }
+        for thread in threads.prefix(15) { print(thread.summaryLine) }
     }
 }
 
 struct Threads: AsyncParsableCommand {
-    static let configuration = CommandConfiguration(abstract: "List saved chat threads (resume one with `folio chat --resume <id>`).")
+    static let configuration = CommandConfiguration(abstract: "List saved threads (resume one with `folio chat --resume <id>`).")
     @OptionGroup var options: LibraryOptions
 
     func run() async throws {
-        let threads = try ThreadStore(directory: options.home.appending(path: "threads")).list()
+        let threads = try options.threads.list()
         if threads.isEmpty { print("No saved threads yet. Start one with `folio chat`.") }
-        for thread in threads { print(Self.line(thread)) }
+        for thread in threads { print(thread.summaryLine) }
     }
+}
 
-    static func line(_ thread: Thread) -> String {
-        let date = (thread.turns.last?.date ?? thread.created).formatted(date: .abbreviated, time: .shortened)
-        return Terminal.cyan(String(thread.id.uuidString.lowercased().prefix(8))) + "  " + thread.title
-            + Terminal.dim("  · \(thread.turns.count) turn\(thread.turns.count == 1 ? "" : "s") · \(date)")
+extension Thread {
+    /// "id-prefix  title · n turns · date", for listings.
+    var summaryLine: String {
+        let date = (turns.last?.date ?? created).formatted(date: .abbreviated, time: .shortened)
+        return Terminal.cyan(String(id.uuidString.lowercased().prefix(8))) + "  " + title
+            + Terminal.dim("  · \(turns.count) turn\(turns.count == 1 ? "" : "s") · \(date)")
     }
 }
