@@ -192,6 +192,17 @@ struct LibraryTests {
         #expect(passages.count == lease.passageCount)
     }
 
+    @Test func aLibraryOpenElsewhereSeesNewlyAddedDocuments() async throws {
+        // A long-running `folio chat` must see documents that `folio add` indexed in another process.
+        let directory = Fixtures.temporaryDirectory()
+        let reader = try Library(directory: directory)
+        let writer = try Library(directory: directory)
+        #expect(try await reader.search("bulk fermentation", limit: 5).isEmpty)
+        _ = try await Fixtures.events(writer.add([Fixtures.docs.appending(path: "sourdough.md")]))
+        let hits = try await reader.search("bulk fermentation", limit: 5)
+        #expect(hits.first?.passage.documentName == "sourdough.md")
+    }
+
     @Test func samplePassagesSpreadAcrossDocuments() async throws {
         let sample = try await Fixtures.shared.library().samplePassages(8)
         #expect(sample.count == 8)
