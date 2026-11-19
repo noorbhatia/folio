@@ -8,7 +8,7 @@ struct Folio: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "folio",
         abstract: "Ask questions about your documents. Everything stays on this Mac.",
-        subcommands: [Add.self, List.self, Remove.self, Search.self, Eval.self, Status.self]
+        subcommands: [Ask.self, Add.self, List.self, Remove.self, Search.self, Eval.self, Status.self]
     )
 }
 
@@ -38,11 +38,17 @@ extension DocumentMatcher {
         for name in names {
             switch match(name, in: documents) {
             case .found(let document): ids.insert(document.id)
-            case .none(let typed): throw ValidationError("No document matches “\(typed)”. See `folio list`.")
+            case .none(let typed): throw FolioError("No document matches “\(typed)”. See `folio list`.")
             case .ambiguous(let typed, let names):
-                throw ValidationError("“\(typed)” matches several documents: \(names.joined(separator: ", ")). Type more of the name.")
+                throw FolioError("“\(typed)” matches several documents: \(names.joined(separator: ", ")). Type more of the name.")
             }
         }
         return ids
     }
+}
+
+/// A runtime problem (not a usage mistake): printed as "Error: …" without the usage text.
+struct FolioError: Error, CustomStringConvertible {
+    let description: String
+    init(_ description: String) { self.description = description }
 }

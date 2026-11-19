@@ -13,7 +13,9 @@ struct Eval: AsyncParsableCommand {
     )
 
     @OptionGroup var options: LibraryOptions
-    @Argument(help: "A Golden Set (.jsonl).") var golden: String
+    @Argument(help: "A Golden Set (.jsonl). With --draft, where to write the draft (default: print it).") var golden: String?
+    @Option(help: "Draft a Golden Set of this many questions from random passages of your library.") var draft: Int?
+    @Flag(help: "Also write answers with Apple's model and score them.") var answers = false
     @Option(help: "Build a throwaway library from this folder instead of using yours.") var docs: String?
     @Option(name: .shortAndLong, help: "Candidates per search.") var k = 30
     @Flag(help: "Skip the re-ranker.") var noRerank = false
@@ -24,6 +26,8 @@ struct Eval: AsyncParsableCommand {
     @Option(help: "Experiment: BM25 weight of document names (0 = text only).") var nameWeight = 0.0
 
     func run() async throws {
+        if let draft { return try await drafting(draft) }
+        guard let golden else { throw ValidationError("Give a Golden Set (.jsonl), or --draft <n> to make one.") }
         let set = try GoldenSet(contentsOf: URL(fileURLWithPath: (golden as NSString).expandingTildeInPath))
         var configuration = Configuration()
         configuration.fusion = fuseRetrieval ? .rerankAndRetrieval : .rerankOnly
@@ -43,9 +47,11 @@ struct Eval: AsyncParsableCommand {
             for try await _ in library.add([URL(fileURLWithPath: (docs as NSString).expandingTildeInPath)]) {}
             Terminal.clearProgress()
             try await report(set, library)
+            if answers { try await answerReport(set, library) }
         } else {
             library = try options.open(configuration)
             try await report(set, library)
+            if answers { try await answerReport(set, library) }
         }
     }
 
@@ -80,6 +86,42 @@ struct Eval: AsyncParsableCommand {
         for r in leaked {
             print("  ! \(r.item.q)" + Terminal.dim("  top score \(String(format: "%.2f", r.topScore ?? .nan))"))
         }
+    }
+
+    private func drafting(_ count: Int) async throws {
+        let model = AppleLanguageModel()
+        if case .unavailable(let reason) = await model.availability() {
+            throw FolioError("Drafting needs Apple's on-device model, which is unavailable (\(reason)).")
+        }
+        let set = try await Drafter.draft(count, from: options.open(), model: model) { Terminal.progress("Drafting \($0)/\($1)…") }
+        Terminal.clearProgress()
+        if let golden {
+            try set.jsonl().write(toFile: (golden as NSString).expandingTildeInPath, atomically: true, encoding: .utf8)
+            print("Wrote \(set.items.count) questions to \(golden). Check each one, fix or delete bad ones, and replace the EDIT ME lines.")
+        } else {
+            print(set.jsonl(), terminator: "")
+        }
+    }
+
+    private func answerReport(_ set: GoldenSet, _ library: Library) async throws {
+        let model = AppleLanguageModel()
+        if case .unavailable(let reason) = await model.availability() {
+            print(Terminal.yellow("\nAnswers skipped: Apple's on-device model is unavailable (\(reason))."))
+            return
+        }
+        let report = try await Answerer(library: library, model: model, threshold: threshold).evaluate(set) {
+            Terminal.progress("Answering \($0)/\($1)…")
+        }
+        Terminal.clearProgress()
+        var line = "answered \(pct(report.answeredRate))"
+        if let nf = report.notFoundRate { line += " · Not Found \(pct(nf))" }
+        line += " · uncited \(pct(report.uncitedRate)) · citation validity \(pct(report.citationValidity))"
+        if let contains = report.containsRate { line += " · contains \(pct(contains))" }
+        print(Terminal.bold("\nAnswers   ") + "  " + line)
+        let timing = [report.firstTokenP50.map { String(format: "first token p50 %.1fs", $0) },
+                      report.totalP50.map { String(format: "total p50 %.1fs", $0) },
+                      report.totalP95.map { String(format: "p95 %.1fs", $0) }].compactMap { $0 }
+        if !timing.isEmpty { print(Terminal.bold("Latency   ") + "  " + timing.joined(separator: " · ")) }
     }
 
     private func pct(_ x: Double) -> String { "\(Int((x * 100).rounded()))%" }
