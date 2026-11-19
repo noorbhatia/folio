@@ -524,3 +524,13 @@ protocol LanguageModelPort: Sendable {
 - **Deep (map/reduce).** When the Evidence is bigger than the window, read it in batches, note Findings, then combine them.
 - **Follow-ups.** Rewrite them into a Standalone Question before searching, because search can't resolve "it".
 - **Measuring.** Score retrieval (hit@k, MRR, Not Found) separately from answers (citation validity, `contains`). Most RAG failures are retrieval failures, so the test bench comes before answer generation.
+
+## Tuning log (Phase 2, fixture corpus of 9 documents and 34 questions)
+
+| Setting | Result | Decision |
+|---|---|---|
+| Defaults: 200/350 tokens, overlap 1, RRF k=60, re-ranker only | hit@1 100%, hit@5 100%, MRR 1.00; Not Found recall 100% with every answerable question kept; p50 13 ms | Keep |
+| Title prefix + 80-token passages | hit@1 96%, hit@5 100% | Rejected (worse) |
+| Re-rank scores | Answerable top scores range from −1.3 to 9.9; unanswerable from −11.1 to −8.3; suggested τ is −4.8 | `Library.suggestedNotFoundThreshold = −5` |
+
+This corpus is easy, so real tuning happens with `folio eval` on the user's own Library and a private Golden Set.

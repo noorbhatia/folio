@@ -1,0 +1,34 @@
+{"q": "When can the tenant end the lease early?", "expect": [{"doc": "lease.pdf", "quote": "sixty (60) days"}]}
+{"q": "How much is the security deposit?", "expect": [{"doc": "lease.pdf", "quote": "$2,400"}]}
+{"q": "Can I keep a dog in the apartment?", "expect": [{"doc": "lease.pdf", "quote": "one dog under 40 pounds"}]}
+{"q": "How quickly must the landlord fix a broken heater?", "expect": [{"doc": "lease.pdf", "quote": "ten (10) business"}]}
+{"q": "What is the late fee for rent?", "expect": [{"doc": "lease.pdf", "quote": "late fee of $75"}]}
+{"q": "Who pays for water and trash collection?", "expect": [{"doc": "lease.pdf", "quote": "Landlord pays for water"}]}
+{"q": "How much can rent go up when the lease is renewed?", "expect": [{"doc": "lease.pdf", "quote": "five percent (5%)"}]}
+{"q": "What are the quiet hours in the building?", "expect": [{"doc": "lease.pdf", "quote": "10 p.m. to 7 a.m."}]}
+{"q": "What was Acme's third-quarter revenue?", "expect": [{"doc": "quarterly-report.docx", "quote": "$4.2 billion"}]}
+{"q": "Which part of Acme's business drove growth?", "expect": [{"doc": "quarterly-report.docx", "quote": "services business"}]}
+{"q": "What revenue does Acme expect next quarter?", "expect": [{"doc": "quarterly-report.docx", "quote": "between $4.5 billion and $4.7 billion"}]}
+{"q": "Where is Acme opening a new engineering center?", "expect": [{"doc": "quarterly-report.docx", "quote": "Lisbon"}]}
+{"q": "Who owns the Swift 6 migration?", "expect": [{"doc": "team-meeting.rtf", "quote": "Priya Raman owns the migration plan"}]}
+{"q": "What did the team decide to do about flaky tests?", "expect": [{"doc": "team-meeting.rtf", "quote": "quarantine flaky tests"}]}
+{"q": "How many vacation days do employees get?", "expect": [{"doc": "handbook.odt", "quote": "25 days of paid vacation"}]}
+{"q": "How many days a week can I work from home?", "expect": [{"doc": "handbook.odt", "quote": "up to three days a week"}]}
+{"q": "How long do I have to submit an expense report?", "expect": [{"doc": "handbook.odt", "quote": "within 30 days"}]}
+{"q": "How long is the battery covered under the headphone warranty?", "expect": [{"doc": "warranty.doc", "quote": "battery is covered for one (1) year"}]}
+{"q": "Is water damage covered by the warranty?", "expect": [{"doc": "warranty.doc", "quote": "water or liquid damage"}]}
+{"q": "What hydration does the sourdough dough use?", "expect": [{"doc": "sourdough.md", "quote": "75% hydration"}]}
+{"q": "How long should bulk fermentation take?", "expect": [{"doc": "sourdough.md", "quote": "4 to 6 hours"}]}
+{"q": "What temperature should the oven be preheated to for the bread?", "expect": [{"doc": "sourdough.md", "quote": "250 °C"}]}
+{"q": "Where does the Calvin cycle take place?", "expect": [{"doc": "photosynthesis.txt", "quote": "stroma"}]}
+{"q": "What gas is released when water is split during photosynthesis?", "expect": [{"doc": "photosynthesis.txt", "quote": "releases oxygen"}]}
+{"q": "Why are C4 plants more efficient in hot weather?", "expect": [{"doc": "photosynthesis.txt", "quote": "C4 plants"}]}
+{"q": "When is the best time to see autumn leaves in Kyoto?", "expect": [{"doc": "kyoto-guide.html", "quote": "mid-to-late November"}]}
+{"q": "How much does a one-day bus pass cost in Kyoto?", "expect": [{"doc": "kyoto-guide.html", "quote": "700 yen"}]}
+{"q": "Should I tip at restaurants in Japan?", "expect": [{"doc": "kyoto-guide.html", "quote": "Tipping is not customary"}]}
+{"q": "What is the capital of Australia?", "notFound": true}
+{"q": "How do I change the oil in my car?", "notFound": true}
+{"q": "Who won the 2018 FIFA World Cup?", "notFound": true}
+{"q": "What is the boiling point of mercury?", "notFound": true}
+{"q": "How many moons does Jupiter have?", "notFound": true}
+{"q": "What tire pressure should a road bike use?", "notFound": true}

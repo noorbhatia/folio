@@ -8,7 +8,7 @@ struct Folio: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "folio",
         abstract: "Ask questions about your documents. Everything stays on this Mac.",
-        subcommands: [Add.self, List.self, Remove.self, Search.self, Status.self]
+        subcommands: [Add.self, List.self, Remove.self, Search.self, Eval.self, Status.self]
     )
 }
 

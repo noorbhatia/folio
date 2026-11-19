@@ -1,0 +1,87 @@
+import ArgumentParser
+import FolioEngine
+import Foundation
+import Quire
+
+struct Eval: AsyncParsableCommand {
+    static let configuration = CommandConfiguration(
+        abstract: "Measure search (and answer) quality against a Golden Set.",
+        discussion: """
+            A Golden Set is JSON Lines: {"q": "...", "expect": [{"doc": "lease.pdf", "page": 4, "quote": "60 days"}]} \
+            or {"q": "...", "notFound": true}. Runs against your library, or against a throwaway library built from --docs.
+            """
+    )
+
+    @OptionGroup var options: LibraryOptions
+    @Argument(help: "A Golden Set (.jsonl).") var golden: String
+    @Option(help: "Build a throwaway library from this folder instead of using yours.") var docs: String?
+    @Option(name: .shortAndLong, help: "Candidates per search.") var k = 30
+    @Flag(help: "Skip the re-ranker.") var noRerank = false
+    @Option(help: "Not Found threshold τ on the re-rank score.") var threshold = Library.suggestedNotFoundThreshold
+    @Option(help: "Experiment (with --docs): target tokens per passage.") var passageTokens: Int?
+    @Flag(help: "Experiment (with --docs): embed passages with their document name and page.") var titlePrefix = false
+    @Flag(help: "Experiment: fuse the re-ranker's order with the retrieval order.") var fuseRetrieval = false
+    @Option(help: "Experiment: BM25 weight of document names (0 = text only).") var nameWeight = 0.0
+
+    func run() async throws {
+        let set = try GoldenSet(contentsOf: URL(fileURLWithPath: (golden as NSString).expandingTildeInPath))
+        var configuration = Configuration()
+        configuration.fusion = fuseRetrieval ? .rerankAndRetrieval : .rerankOnly
+        configuration.nameWeight = nameWeight
+        if docs == nil, passageTokens != nil || titlePrefix {
+            throw ValidationError("--passage-tokens and --title-prefix re-index the library; use them with --docs.")
+        }
+        if let passageTokens { configuration.passageTokens = passageTokens }
+        configuration.titlePrefix = titlePrefix
+
+        let library: Library
+        if let docs {
+            let scratch = FileManager.default.temporaryDirectory.appending(path: "folio-eval-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: scratch) }
+            library = try Library(directory: scratch, configuration: configuration)
+            Terminal.progress("Indexing \(docs)…")
+            for try await _ in library.add([URL(fileURLWithPath: (docs as NSString).expandingTildeInPath)]) {}
+            Terminal.clearProgress()
+            try await report(set, library)
+        } else {
+            library = try options.open(configuration)
+            try await report(set, library)
+        }
+    }
+
+    private func report(_ set: GoldenSet, _ library: Library) async throws {
+        Terminal.progress("Searching \(set.items.count) questions…")
+        let report = try await library.evaluate(set, limit: k, rerank: !noRerank, threshold: threshold)
+        Terminal.clearProgress()
+        let answerable = report.answerable.count
+        print(Terminal.bold("Golden Set") + "  \(set.items.count) questions (\(answerable) answerable, \(set.items.count - answerable) not in the documents)")
+        print(Terminal.bold("Search    ") + "  hit@1 \(pct(report.hitAt1)) · hit@5 \(pct(report.hitAt5)) · MRR@10 \(String(format: "%.2f", report.mrrAt10))")
+        if !noRerank {
+            var line = "  at τ = \(String(format: "%.2f", threshold)): answerable kept \(pct(report.answerableKept))"
+            if let recall = report.notFoundRecall { line += " · Not Found recall \(pct(recall))" }
+            if let precision = report.notFoundPrecision { line += " · precision \(pct(precision))" }
+            if let suggested = report.suggestedThreshold { line += " · suggested τ \(String(format: "%.2f", suggested))" }
+            print(Terminal.bold("Not Found ") + line)
+        }
+        print(Terminal.bold("Latency   ") + "  p50 \(ms(report.latencyP50)) · p95 \(ms(report.latencyP95))")
+        let misses = report.answerable.filter { ($0.rank ?? .max) > 5 }
+        if !misses.isEmpty { print(Terminal.yellow("\nNot in the top 5 (\(misses.count)):")) }
+        for miss in misses {
+            let best = miss.hits.first.map { "\($0.passage.documentName)\($0.passage.anchor.page.map { " p.\($0)" } ?? "")" } ?? "nothing"
+            print("  ✗ \(miss.item.q)" + Terminal.dim("  rank \(miss.rank.map(String.init) ?? "—") · top hit: \(best)"))
+        }
+        let refused = report.answerable.filter(\.predictedNotFound)
+        if !refused.isEmpty, !noRerank { print(Terminal.yellow("\nAnswerable but below τ (\(refused.count)):")) }
+        for r in refused where !noRerank {
+            print("  ! \(r.item.q)" + Terminal.dim("  top score \(String(format: "%.2f", r.topScore ?? .nan))"))
+        }
+        let leaked = report.results.filter { $0.item.isNotFound && !$0.predictedNotFound }
+        if !leaked.isEmpty { print(Terminal.yellow("\nNot in the documents, but above τ (\(leaked.count)):")) }
+        for r in leaked {
+            print("  ! \(r.item.q)" + Terminal.dim("  top score \(String(format: "%.2f", r.topScore ?? .nan))"))
+        }
+    }
+
+    private func pct(_ x: Double) -> String { "\(Int((x * 100).rounded()))%" }
+    private func ms(_ d: Duration) -> String { "\(Int(d / .milliseconds(1))) ms" }
+}
