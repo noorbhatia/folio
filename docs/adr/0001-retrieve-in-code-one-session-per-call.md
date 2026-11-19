@@ -1,0 +1,3 @@
+# Retrieve in code, one model session per call
+
+Apple recommends retrieving content directly and putting it in the prompt, rather than relying on tool calling (FoundationModels "Managing the context window", TN3193). The on-device model's `contextSize` is only 4K–8K tokens, so we search in code, pack the Evidence to a measured token budget, and create a fresh `LanguageModelSession` for every model call. Folio carries Thread memory itself, as a short "Earlier:" note plus a Standalone Question rewrite. Minna lets the model call search tools; that suits large cloud models, not a small on-device one.

@@ -1,0 +1,22 @@
+# RAG in one page
+
+- **The problem.** A language model only "sees" its context window: about 8K tokens on this Mac, roughly 6,000 words. A 300-page PDF is about 200K tokens. The model doesn't know the user's documents, and when it doesn't know, it tends to invent an answer.
+- **The fix: Retrieval-Augmented Generation** (Lewis et al. 2020, arXiv:2005.11401). Find the few relevant Passages, put them in the prompt, have the model answer only from them, and cite.
+- **Two halves.**
+  - **Indexing**, once per Document: read, split, embed, store. This is Quire.
+  - **Asking**, every Question: search, merge, re-rank (Quire), then pack, generate and check Citations (Folio).
+- **Hybrid search.**
+  - Embeddings catch paraphrase: "end the lease" ≈ "terminate the agreement".
+  - BM25 catches exact names, numbers and codes.
+  - **RRF** merges the two lists by rank (Cormack, Clarke & Büttcher 2009; k=60).
+- **Re-ranking.**
+  - A cross-encoder reads the Question and the Passage *together*. That's more accurate than comparing vectors, but too slow for everything, so it only re-scores the top candidates (Nogueira & Cho 2019, arXiv:1901.04085).
+  - Anthropic measured that keyword search plus embeddings with their "contextual" trick cut failed retrievals by 49%, and by 67% with re-ranking.
+  - The re-rank score is also what makes **Not Found** possible.
+- **Packing.** Fill the token budget with the best Passages first. Models use the start and end of the context best ("Lost in the Middle", Liu et al. 2023, arXiv:2307.03172). Read the budget from `contextSize`; never hard-code it.
+- **Grounding.**
+  - The Instructions say: use only the numbered Passages, cite `[n]`, and reply NOT_FOUND when they don't contain the answer.
+  - The code drops any Citation that points to a Passage the model wasn't shown, and flags Answers with no Citation.
+- **Deep (map/reduce).** When the Evidence is bigger than the window, read it in batches, note Findings, then combine them.
+- **Follow-ups.** Rewrite them into a Standalone Question before searching, because search can't resolve "it".
+- **Measuring.** Score retrieval (hit@k, MRR, Not Found) separately from answers (citation validity, `contains`). Most RAG failures are retrieval failures, so the test bench comes before answer generation.
