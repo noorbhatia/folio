@@ -22,8 +22,9 @@ struct Ask: AsyncParsableCommand {
         let interrupts = Interrupts()
         var printer = AnswerPrinter(deepHint: "--deep")
         let answerer = Answerer(library: library, model: AppleLanguageModel(), threshold: threshold)
+        let stop = interrupts.beginAnswer()
         for try await event in answerer.answer(text.isEmpty ? "Summarize this." : text, tags: tags, mode: deep ? .deep : .quick,
-                                              stopReading: interrupts.stop) {
+                                              stopReading: stop) {
             printer.handle(event)
         }
     }

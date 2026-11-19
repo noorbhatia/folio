@@ -104,3 +104,6 @@ extension [AnswerEvent] {
 func evidenceCount(in prompt: String) -> Int {
     prompt.split(separator: "\n").filter { $0.range(of: #"^\[\d+\] .+:$"#, options: .regularExpression) != nil }.count
 }
+
+/// Our Thread, not Foundation's (the glossary term wins; clients disambiguate once per module).
+typealias Thread = FolioEngine.Thread

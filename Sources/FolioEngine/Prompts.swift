@@ -28,6 +28,15 @@ enum Prompts {
         return prompt + "Question: \(question)"
     }
 
+    static let rewriteInstructions = """
+        Rewrite the user's follow-up question so that it can be understood without the conversation. \
+        Keep the names, numbers and documents it refers to. Output only the rewritten question.
+        """
+
+    static func rewrite(question: String, earlier: String) -> String {
+        "Conversation:\n\(earlier)\n\nFollow-up question: \(question)"
+    }
+
     /// The prompt minus its passages, for budgeting.
     static func scaffold(question: String, earlier: String?) -> String {
         answer(question: question, evidence: [], earlier: earlier)

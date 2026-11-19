@@ -7,6 +7,12 @@ public protocol LanguageModelPort: Sendable {
     /// Streams the cumulative response text. A fresh session per call: nothing carries over between calls.
     /// Fails with `LanguageModelFailure`.
     func stream(instructions: String, prompt: String, maxTokens: Int) -> AsyncThrowingStream<String, Error>
+    /// Starts loading the model ahead of a call. Optional.
+    func prewarm(instructions: String)
+}
+
+extension LanguageModelPort {
+    public func prewarm(instructions: String) {}
 }
 
 /// Whether the model can answer right now.

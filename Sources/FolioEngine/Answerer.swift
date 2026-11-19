@@ -30,13 +30,21 @@ public struct Answerer: Sendable {
         (self.library, self.model, self.threshold) = (library, model, threshold)
     }
 
-    /// Answers `question`, limited to the tagged Documents when there are any, in the context of `thread`.
+    /// Starts loading the model so the next Answer begins sooner (call it while the user is typing).
+    public func prewarm() { model.prewarm(instructions: Prompts.instructions) }
+
+    /// Answers `question` in the context of `thread`.
+    /// - Parameter tags: `nil` keeps the Thread's Tags in force; an empty set searches every Document; otherwise only these.
     public func answer(_ question: String, tags: Set<DocumentID>? = nil, mode: Mode = .quick, thread: Thread = Thread(),
                        stopReading: StopReading? = nil) -> AsyncThrowingStream<AnswerEvent, Error> {
-        AsyncThrowingStream { continuation in
+        let effective: Set<DocumentID>? = switch tags {
+        case nil: thread.activeTags.isEmpty ? nil : Set(thread.activeTags)
+        case let tags?: tags.isEmpty ? nil : tags
+        }
+        return AsyncThrowingStream { continuation in
             let task = Task {
                 do {
-                    try await run(Request(question: question, tags: tags.flatMap { $0.isEmpty ? nil : $0 }, mode: mode,
+                    try await run(Request(question: question, tags: effective, mode: mode,
                                           thread: thread, stopReading: stopReading)) { continuation.yield($0) }
                     continuation.finish()
                 } catch {
@@ -60,12 +68,19 @@ public struct Answerer: Sendable {
 
     private func run(_ request: Request, emit: Emit) async throws {
         emit(.searching)
-        let query = request.question
-        let earlier: String? = nil
-        let extra: [PassageID] = []
+        let availability = await model.availability()
+        let previous = request.thread.turns.filter { $0.outcome == .answered }.suffix(2)
+        var query = request.question
+        var earlier: String?
+        var extra: [PassageID] = []
+        if let last = previous.last {
+            earlier = previous.map { "Q: \($0.standaloneQuestion ?? $0.question)\nA: \(Self.shorten($0.answer, to: 600))" }.joined(separator: "\n")
+            extra = Array(last.evidence.map(\.passageID).prefix(Self.quickMaxPassages))
+            if case .available = availability { query = await standalone(request.question, earlier: earlier ?? "") }
+        }
 
-        guard case .available(let contextSize) = await model.availability() else {
-            let reason = if case .unavailable(let why) = await model.availability() { why } else { "unavailable" }
+        guard case .available(let contextSize) = availability else {
+            let reason = if case .unavailable(let why) = availability { why } else { "unavailable" }
             let hits = try await library.search(query, in: request.tags, limit: Self.quickLimit, include: extra)
             emit(.searchOnly(reason: reason, hits: Array(hits.prefix(5))))
             emit(.finished(turn(request, query: query, outcome: .searchOnly)))
@@ -77,7 +92,7 @@ public struct Answerer: Sendable {
     // MARK: Quick
 
     private func quick(_ request: Request, query: String, earlier: String?, extra: [PassageID], contextSize: Int, emit: Emit) async throws {
-        let budget = try await evidenceBudget(contextSize: contextSize, question: request.question, earlier: earlier, reserve: Self.quickReserve)
+        let budget = try await evidenceBudget(contextSize: contextSize, question: query, earlier: earlier, reserve: Self.quickReserve)
         var flags: Turn.Flags = []
         var evidence: [Passage] = []
         var hits: [Hit] = []
@@ -110,6 +125,27 @@ public struct Answerer: Sendable {
                         reserve: Self.quickReserve, emit: emit)
     }
 
+    // MARK: Follow-ups
+
+    /// The follow-up rewritten so it makes sense without the Thread, or unchanged if the model can't help.
+    private func standalone(_ question: String, earlier: String) async -> String {
+        var rewritten = ""
+        do {
+            for try await snapshot in model.stream(instructions: Prompts.rewriteInstructions,
+                                                   prompt: Prompts.rewrite(question: question, earlier: earlier), maxTokens: 120) {
+                rewritten = snapshot
+            }
+        } catch {
+            return question
+        }
+        let cleaned = rewritten.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\"“”")))
+        return cleaned.isEmpty || Citations.isNotFound(cleaned) ? question : cleaned
+    }
+
+    static func shorten(_ text: String, to characters: Int) -> String {
+        text.count <= characters ? text : String(text.prefix(characters - 1)) + "…"
+    }
+
     // MARK: Writing the Answer
 
     /// Streams an Answer from `evidence`, retrying with fewer Passages if the context overflows.
@@ -118,7 +154,7 @@ public struct Answerer: Sendable {
         var evidence = initial
         var flags = flags
         while true {
-            let prompt = Prompts.answer(question: request.question, evidence: evidence, earlier: earlier)
+            let prompt = Prompts.answer(question: query, evidence: evidence, earlier: earlier)
             do {
                 let (raw, firstToken) = try await stream(prompt, evidenceCount: evidence.count, maxTokens: reserve, since: request.start, emit: emit)
                 if Citations.isNotFound(raw) {

@@ -111,31 +111,41 @@ struct AnswerPrinter {
     }
 }
 
-/// Ctrl-C: the first press stops a Deep read early (the Findings so far are still answered); the second quits.
+/// Ctrl-C. While an Answer is being written, the first press stops a Deep read early (the Findings so far are still
+/// answered); otherwise, or on a second press, Folio quits. Handled off the main thread, which `readLine` blocks.
 final class Interrupts: @unchecked Sendable {
     private let source: any DispatchSourceSignal
+    private let lock = NSLock()
     private var presses = 0
-    var stop = StopReading()
+    private var answering = false
+    private var stop = StopReading()
 
     init() {
         signal(SIGINT, SIG_IGN)
-        source = DispatchSource.makeSignalSource(signal: SIGINT, queue: .main)
-        source.setEventHandler { [unowned self] in
-            presses += 1
-            if presses == 1 {
-                stop.request()
-                FileHandle.standardError.write(Data("\n(stopping: answering from what's been read; press Ctrl-C again to quit)\n".utf8))
-            } else {
-                Terminal.clearProgress()
-                exit(130)
-            }
-        }
+        source = DispatchSource.makeSignalSource(signal: SIGINT, queue: .global(qos: .userInteractive))
+        source.setEventHandler { [unowned self] in handle() }
         source.resume()
     }
 
-    /// Ready for the next Question.
-    func reset() {
-        presses = 0
-        stop = StopReading()
+    /// Call before each Answer; pass the result to `Answerer.answer(stopReading:)`.
+    func beginAnswer() -> StopReading {
+        lock.withLock {
+            (presses, answering, stop) = (0, true, StopReading())
+            return stop
+        }
+    }
+
+    func endAnswer() { lock.withLock { (presses, answering) = (0, false) } }
+
+    private func handle() {
+        let (count, busy, stop) = lock.withLock { presses += 1; return (presses, answering, self.stop) }
+        if busy, count == 1 {
+            stop.request()
+            FileHandle.standardError.write(Data("\n(stopping: answering from what's been read so far; Ctrl-C again to quit)\n".utf8))
+        } else {
+            Terminal.clearProgress()
+            FileHandle.standardError.write(Data("\n".utf8))
+            exit(130)
+        }
     }
 }

@@ -8,7 +8,7 @@ struct Folio: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "folio",
         abstract: "Ask questions about your documents. Everything stays on this Mac.",
-        subcommands: [Ask.self, Add.self, List.self, Remove.self, Search.self, Eval.self, Status.self]
+        subcommands: [Ask.self, Chat.self, Add.self, List.self, Remove.self, Search.self, Threads.self, Eval.self, Status.self]
     )
 }
 
@@ -52,3 +52,6 @@ struct FolioError: Error, CustomStringConvertible {
     let description: String
     init(_ description: String) { self.description = description }
 }
+
+/// Our Thread, not Foundation's.
+typealias Thread = FolioEngine.Thread
