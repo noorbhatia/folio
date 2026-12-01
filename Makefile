@@ -2,7 +2,7 @@
 PREFIX ?= $(HOME)/.local/bin
 FOLIO_HOME ?= $(HOME)/Library/Application Support/Folio
 
-.PHONY: models model fixtures build test install local-only
+.PHONY: models model fixtures build app test install local-only
 
 models:        ## Convert the search models to Core AI (dev-time; downloads PyTorch and the weights)
 	uv run --python 3.12 Packages/Quire/scripts/convert_models.py
@@ -15,13 +15,18 @@ fixtures:      ## Regenerate the test documents from their sources
 
 XCODEBUILD = -destination 'platform=macOS' -skipMacroValidation -derivedDataPath .build/xcode
 PRODUCTS = .build/xcode/Build/Products
+APP = -project App/Folio.xcodeproj -scheme Folio -destination 'platform=macOS' -skipMacroValidation -derivedDataPath .build/app
 
 build:         ## xcodebuild, because SwiftPM's command line can't build MLX's Metal shaders
 	xcodebuild build -scheme folio -configuration Release $(XCODEBUILD)
 
+app:           ## Build the Mac app: .build/app/Build/Products/Debug/Folio.app
+	xcodebuild build $(APP)
+
 test:
 	swift test --package-path Packages/Quire
 	xcodebuild test -scheme Folio-Package $(XCODEBUILD) -parallel-testing-enabled NO  # parallel tests hang in Core AI (MPSGraph)
+	xcodebuild test $(APP) -parallel-testing-enabled NO
 
 install: build ## Copy folio and its resource bundles to $(PREFIX)
 	mkdir -p "$(PREFIX)"

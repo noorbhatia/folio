@@ -1,0 +1,342 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		F0A000000000000000000034 /* FolioEngine in Frameworks */ = {isa = PBXBuildFile; productRef = F0A000000000000000000032 /* FolioEngine */; };
+		F0A000000000000000000035 /* Quire in Frameworks */ = {isa = PBXBuildFile; productRef = F0A000000000000000000033 /* Quire */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		F0A000000000000000000024 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F0A000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F0A000000000000000000010;
+			remoteInfo = Folio;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		F0A000000000000000000004 /* Folio.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Folio.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F0A000000000000000000005 /* FolioTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FolioTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		F0A000000000000000000006 /* Folio */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Folio;
+			sourceTree = "<group>";
+		};
+		F0A000000000000000000007 /* FolioTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = FolioTests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		F0A000000000000000000012 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F0A000000000000000000034 /* FolioEngine in Frameworks */,
+				F0A000000000000000000035 /* Quire in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F0A000000000000000000022 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		F0A000000000000000000002 = {
+			isa = PBXGroup;
+			children = (
+				F0A000000000000000000006 /* Folio */,
+				F0A000000000000000000007 /* FolioTests */,
+				F0A000000000000000000003 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		F0A000000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				F0A000000000000000000004 /* Folio.app */,
+				F0A000000000000000000005 /* FolioTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		F0A000000000000000000010 /* Folio */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F0A000000000000000000043 /* Build configuration list for PBXNativeTarget "Folio" */;
+			buildPhases = (
+				F0A000000000000000000011 /* Sources */,
+				F0A000000000000000000012 /* Frameworks */,
+				F0A000000000000000000013 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				F0A000000000000000000006 /* Folio */,
+			);
+			name = Folio;
+			packageProductDependencies = (
+				F0A000000000000000000032 /* FolioEngine */,
+				F0A000000000000000000033 /* Quire */,
+			);
+			productName = Folio;
+			productReference = F0A000000000000000000004 /* Folio.app */;
+			productType = "com.apple.product-type.application";
+		};
+		F0A000000000000000000020 /* FolioTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F0A000000000000000000046 /* Build configuration list for PBXNativeTarget "FolioTests" */;
+			buildPhases = (
+				F0A000000000000000000021 /* Sources */,
+				F0A000000000000000000022 /* Frameworks */,
+				F0A000000000000000000023 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F0A000000000000000000025 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				F0A000000000000000000007 /* FolioTests */,
+			);
+			name = FolioTests;
+			packageProductDependencies = (
+			);
+			productName = FolioTests;
+			productReference = F0A000000000000000000005 /* FolioTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		F0A000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2710;
+				LastUpgradeCheck = 2710;
+				TargetAttributes = {
+					F0A000000000000000000010 = {
+						CreatedOnToolsVersion = 27.1;
+					};
+					F0A000000000000000000020 = {
+						CreatedOnToolsVersion = 27.1;
+						TestTargetID = F0A000000000000000000010;
+					};
+				};
+			};
+			buildConfigurationList = F0A000000000000000000040 /* Build configuration list for PBXProject "Folio" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = F0A000000000000000000002;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				F0A000000000000000000030 /* XCLocalSwiftPackageReference ".." */,
+				F0A000000000000000000031 /* XCLocalSwiftPackageReference "../Packages/Quire" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = F0A000000000000000000003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				F0A000000000000000000010 /* Folio */,
+				F0A000000000000000000020 /* FolioTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		F0A000000000000000000013 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F0A000000000000000000023 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		F0A000000000000000000011 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F0A000000000000000000021 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		F0A000000000000000000025 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F0A000000000000000000010 /* Folio */;
+			targetProxy = F0A000000000000000000024 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		F0A000000000000000000041 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CODE_SIGN_IDENTITY = "-";
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		F0A000000000000000000042 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CODE_SIGN_IDENTITY = "-";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		F0A000000000000000000044 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ENABLE_APP_SANDBOX = NO;
+				PRODUCT_BUNDLE_IDENTIFIER = local.folio.Folio;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		F0A000000000000000000045 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ENABLE_APP_SANDBOX = NO;
+				PRODUCT_BUNDLE_IDENTIFIER = local.folio.Folio;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		F0A000000000000000000047 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				PRODUCT_BUNDLE_IDENTIFIER = local.folio.FolioTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Folio.app/Contents/MacOS/Folio";
+			};
+			name = Debug;
+		};
+		F0A000000000000000000048 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				PRODUCT_BUNDLE_IDENTIFIER = local.folio.FolioTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Folio.app/Contents/MacOS/Folio";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		F0A000000000000000000040 /* Build configuration list for PBXProject "Folio" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F0A000000000000000000041 /* Debug */,
+				F0A000000000000000000042 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F0A000000000000000000043 /* Build configuration list for PBXNativeTarget "Folio" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F0A000000000000000000044 /* Debug */,
+				F0A000000000000000000045 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F0A000000000000000000046 /* Build configuration list for PBXNativeTarget "FolioTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F0A000000000000000000047 /* Debug */,
+				F0A000000000000000000048 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		F0A000000000000000000030 /* XCLocalSwiftPackageReference ".." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ..;
+		};
+		F0A000000000000000000031 /* XCLocalSwiftPackageReference "../Packages/Quire" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../Packages/Quire;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		F0A000000000000000000032 /* FolioEngine */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F0A000000000000000000030 /* XCLocalSwiftPackageReference ".." */;
+			productName = FolioEngine;
+		};
+		F0A000000000000000000033 /* Quire */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F0A000000000000000000031 /* XCLocalSwiftPackageReference "../Packages/Quire" */;
+			productName = Quire;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = F0A000000000000000000001 /* Project object */;
+}
