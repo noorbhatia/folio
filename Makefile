@@ -1,10 +1,14 @@
 # Folio: ask questions about your documents, entirely on this Mac.
 PREFIX ?= $(HOME)/.local/bin
+FOLIO_HOME ?= $(HOME)/Library/Application Support/Folio
 
-.PHONY: models fixtures build test install local-only
+.PHONY: models model fixtures build test install local-only
 
 models:        ## Convert the search models to Core AI (dev-time; downloads PyTorch and the weights)
 	uv run --python 3.12 Packages/Quire/scripts/convert_models.py
+
+model:         ## Download the answer model into $(FOLIO_HOME)/model (dev-time; about 2.3 GB)
+	uvx --from huggingface_hub hf download mlx-community/Qwen3-4B-Instruct-2507-4bit --revision 50d427756c6b1b2fe0c0a10f67fbda1fc8e82c1b --local-dir "$(FOLIO_HOME)/model"
 
 fixtures:      ## Regenerate the test documents from their sources
 	Packages/Quire/scripts/make_fixtures.sh

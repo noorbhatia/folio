@@ -1,5 +1,5 @@
-/// The seam between FolioEngine and a language model. Adapters: `AppleLanguageModel` (on-device FoundationModels)
-/// and the scripted model in tests. A Core AI answering model would be a third.
+/// The seam between FolioEngine and a language model. Adapters: `AppleLanguageModel` (on-device FoundationModels),
+/// `OpenLanguageModel` (an open model run with MLX through AnyLanguageModel) and the scripted model in tests.
 public protocol LanguageModelPort: Sendable {
     func availability() async -> ModelAvailability
     /// Tokens `text` takes in this model's context window.
