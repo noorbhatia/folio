@@ -15,6 +15,8 @@ typealias Thread = FolioEngine.Thread
     private(set) var documents: [DocumentInfo] = []
     private(set) var threads: [Thread] = []
     private(set) var availability: ModelAvailability?
+    /// The running or failed Answer: one at a time across the app, because one model is loaded.
+    private(set) var asking: Asking?
     let indexing = Indexing()
     /// Presents the add dialog.
     var isAdding = false
@@ -62,5 +64,50 @@ extension AppModel {
     func remove(_ ids: Set<DocumentID>) async throws {
         do { for id in ids { try await library.remove(id) } } catch { await refresh(); throw error }
         await refresh()
+    }
+}
+
+extension AppModel {
+    /// Answers `question` in `thread`, streaming into `asking`, and saves the finished Turn. Ignored while an Answer runs.
+    /// - Parameter tags: only these Documents; an empty set means every Document.
+    func ask(_ question: String, tags: Set<DocumentID>, mode: Mode, in thread: Thread,
+             stopReading: StopReading = StopReading()) {
+        if let asking, !asking.state.isDone { return }
+        let asking = Asking(threadID: thread.id, question: question, mode: mode, stopReading: stopReading)
+        let events = answerer.answer(question, tags: tags, mode: mode, thread: thread, stopReading: stopReading)
+        asking.task = Task {
+            do {
+                for try await event in events {
+                    guard !Task.isCancelled else { return }  // stopped: save nothing
+                    asking.apply(event)
+                    guard case .finished(let turn) = event else { continue }
+                    var thread = thread
+                    thread.turns.append(turn)
+                    try store.save(thread)
+                    threads.removeAll { $0.id == thread.id }
+                    threads.insert(thread, at: 0)
+                    if self.asking === asking { self.asking = nil }  // a later ask may have replaced it once it was done
+                }
+            } catch {
+                if !Task.isCancelled { asking.fail(error) }  // kept, so the UI can offer Retry
+            }
+        }
+        self.asking = asking
+    }
+
+    /// Stops the running Answer as `StopAction` says. Returns its Question when the Answer was cancelled, to put back.
+    func stop() -> String? {
+        guard let asking else { return nil }
+        switch StopAction(state: asking.state, mode: asking.mode) {
+        case .requestStopReading:
+            asking.stopReading.request()
+        case .cancel:
+            asking.task?.cancel()
+            self.asking = nil
+            return asking.question
+        case .none:
+            break
+        }
+        return nil
     }
 }
