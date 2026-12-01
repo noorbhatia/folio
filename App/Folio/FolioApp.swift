@@ -7,16 +7,39 @@ struct FolioApp: App {
     var body: some Scene {
         WindowGroup {
             Opened(model) { MainPlaceholder() }
+                .task { await model.appModel?.resumePending() }
         }
         .commands {
+            AddDocuments(app: model.appModel)
             SidebarCommands()
             InspectorCommands()
         }
 
         Window("Library", id: "library") {
-            Opened(model) { ContentUnavailableView("Your documents will appear here", systemImage: "books.vertical") }
+            Opened(model) { LibraryWindow() }
         }
         .keyboardShortcut("l", modifiers: [.command, .shift])
+    }
+}
+
+private extension Result<AppModel, any Error> {
+    var appModel: AppModel? { try? get() }
+}
+
+/// File › Add Documents… opens the Library window and its add dialog.
+private struct AddDocuments: Commands {
+    let app: AppModel?
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some Commands {
+        CommandGroup(after: .newItem) {
+            Button("Add Documents…") {
+                openWindow(id: "library")
+                app?.isAdding = true
+            }
+            .keyboardShortcut("o")
+            .disabled(app == nil)
+        }
     }
 }
 

@@ -15,6 +15,9 @@ typealias Thread = FolioEngine.Thread
     private(set) var documents: [DocumentInfo] = []
     private(set) var threads: [Thread] = []
     private(set) var availability: ModelAvailability?
+    let indexing = Indexing()
+    /// Presents the add dialog.
+    var isAdding = false
 
     init(home: URL, model: any LanguageModelPort) throws {
         self.home = home
@@ -40,5 +43,24 @@ typealias Thread = FolioEngine.Thread
         if let documents = try? await library.documents() { self.documents = documents }
         if let threads = try? store.list() { self.threads = threads }
         availability = await answerer.model.availability()
+    }
+}
+
+extension AppModel {
+    /// Copies `urls` into the Library and indexes them; with none, resumes pending Documents.
+    func add(_ urls: [URL]) {
+        indexing.start(urls, in: library) { [self] in await refresh() }
+    }
+
+    /// Resumes indexing if the last run left Documents pending (called once at launch).
+    func resumePending() async {
+        await refresh()
+        if documents.contains(where: { $0.status == .pending }) { add([]) }
+    }
+
+    /// Deletes the Library's copies; this can't be undone.
+    func remove(_ ids: Set<DocumentID>) async throws {
+        do { for id in ids { try await library.remove(id) } } catch { await refresh(); throw error }
+        await refresh()
     }
 }
