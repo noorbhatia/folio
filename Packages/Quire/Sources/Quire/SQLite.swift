@@ -75,6 +75,7 @@ struct Row {
     func double(_ i: Int) -> Double {
         switch values[i] { case .double(let v): v; case .int(let v): Double(v); default: 0 }
     }
+    func optionalText(_ i: Int) -> String? { if case .text(let v) = values[i] { v } else { nil } }
     func text(_ i: Int) -> String { if case .text(let v) = values[i] { v } else { "" } }
     func blob(_ i: Int) -> Data? { if case .blob(let v) = values[i] { v } else { nil } }
 }

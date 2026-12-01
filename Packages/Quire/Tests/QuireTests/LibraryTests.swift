@@ -72,6 +72,21 @@ struct LibraryTests {
         #expect((documents.first { $0.displayName == "lease.pdf" }?.pageCount ?? 0) >= 2)
     }
 
+    @Test func failedDocumentsKeepTheirReason() async throws {
+        let directory = Fixtures.temporaryDirectory()
+        let source = directory.appending(path: "src/broken.pdf")
+        try Fixtures.write("not a pdf", to: source)
+        let library = try Library(directory: directory.appending(path: "lib"))
+        _ = try await Fixtures.events(library.add([source]))
+
+        let failed = try #require(try await library.documents().first)
+        #expect(failed.status == .failed)
+        #expect(failed.failureReason?.contains("unreadable PDF") == true)
+
+        let reopened = try #require(try await Library(directory: directory.appending(path: "lib")).documents().first)
+        #expect(reopened.failureReason?.contains("unreadable PDF") == true)
+    }
+
     @Test func addingTheSameFileTwiceIsADuplicate() async throws {
         let library = try Library(directory: Fixtures.temporaryDirectory())
         let lease = Fixtures.docs.appending(path: "lease.pdf")

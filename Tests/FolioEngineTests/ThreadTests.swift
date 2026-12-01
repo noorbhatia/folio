@@ -74,4 +74,14 @@ struct ThreadStoreTests {
         #expect(try store.load(String(older.id.uuidString.prefix(8))).id == older.id)
         #expect(loaded.title == "How much is the security deposit?")
     }
+
+    @Test func deletingAThreadRemovesItFromTheList() throws {
+        let store = ThreadStore(directory: FileManager.default.temporaryDirectory.appending(path: "threads-\(UUID().uuidString)"))
+        let a = Thread(created: .distantPast), b = Thread(created: .now)
+        try store.save(a)
+        try store.save(b)
+        try store.delete(a.id)
+        #expect(try store.list().map(\.id) == [b.id])
+        try store.delete(a.id)
+    }
 }

@@ -15,11 +15,12 @@ final class Store {
         let status: DocumentStatus
         let addedAt: Date
         let passageCount: Int
+        let error: String?
 
         func info(in files: URL) -> DocumentInfo {
             DocumentInfo(id: DocumentID(id), displayName: displayName, kind: kind, pageCount: pageCount,
                          passageCount: passageCount, status: status, addedAt: addedAt,
-                         originalPath: originalPath, fileURL: files.appending(path: fileName))
+                         originalPath: originalPath, fileURL: files.appending(path: fileName), failureReason: error)
         }
     }
 
@@ -70,7 +71,8 @@ final class Store {
 
     private static let documentColumns = """
         d.id, d.display_name, d.original_path, d.sha256, d.kind, d.file_name, d.page_count, d.status, d.added_at,
-        (SELECT count(*) FROM passages p WHERE p.document_id = d.id)
+        (SELECT count(*) FROM passages p WHERE p.document_id = d.id),
+        d.error
         """
 
     func documents(where clause: String = "1", _ values: [SQLValue] = []) throws -> [DocumentRow] {
@@ -78,7 +80,8 @@ final class Store {
             DocumentRow(id: row.int(0), displayName: row.text(1), originalPath: row.text(2), sha256: row.text(3),
                         kind: DocumentKind(rawValue: row.text(4)) ?? .text, fileName: row.text(5), pageCount: row.optionalInt(6),
                         status: DocumentStatus(rawValue: row.text(7)) ?? .pending,
-                        addedAt: Date(timeIntervalSince1970: row.double(8)), passageCount: Int(row.int(9)))
+                        addedAt: Date(timeIntervalSince1970: row.double(8)), passageCount: Int(row.int(9)),
+                        error: row.optionalText(10))
         }
     }
 

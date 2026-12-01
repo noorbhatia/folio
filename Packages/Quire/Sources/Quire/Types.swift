@@ -36,11 +36,15 @@ public struct DocumentInfo: Sendable, Identifiable, Hashable {
     public let originalPath: String
     /// The Library's own copy of the file.
     public let fileURL: URL
+    /// Why indexing failed, when `status` is `.failed`.
+    public let failureReason: String?
 
     public init(id: DocumentID, displayName: String, kind: DocumentKind, pageCount: Int?, passageCount: Int,
-                status: DocumentStatus, addedAt: Date, originalPath: String, fileURL: URL) {
+                status: DocumentStatus, addedAt: Date, originalPath: String, fileURL: URL,
+                failureReason: String? = nil) {
         (self.id, self.displayName, self.kind, self.pageCount, self.passageCount) = (id, displayName, kind, pageCount, passageCount)
         (self.status, self.addedAt, self.originalPath, self.fileURL) = (status, addedAt, originalPath, fileURL)
+        self.failureReason = failureReason
     }
 }
 

@@ -14,6 +14,12 @@ public struct ThreadStore: Sendable {
         try encoder.encode(thread).write(to: file(thread.id), options: .atomic)
     }
 
+    /// A missing Thread is a no-op.
+    public func delete(_ id: UUID) throws {
+        guard FileManager.default.fileExists(atPath: file(id).path) else { return }
+        try FileManager.default.removeItem(at: file(id))
+    }
+
     /// Newest first (by the last Turn).
     public func list() throws -> [Thread] {
         guard FileManager.default.fileExists(atPath: directory.path) else { return [] }
