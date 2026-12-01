@@ -59,7 +59,7 @@ enum TestLibrary {
     /// Quire's fixture documents, shared with this package's tests.
     static let docs = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        .appending(path: "Packages/Quire/Tests/QuireTests/Fixtures/docs")
+        .appending(path: "../Quire/Tests/QuireTests/Fixtures/docs").standardized
 
     static let shared = Shared()
 

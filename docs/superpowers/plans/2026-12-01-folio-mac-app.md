@@ -22,7 +22,7 @@
   - macOS 27.0 minimum, Apple silicon.
   - Swift 6.4 toolchain, Swift 6 language mode, Xcode 27.1 (`xcodebuild`, always with `-skipMacroValidation`).
 - **Privacy (ADR 0002):**
-  - No networking APIs (`URLSession`, `import Network`, `NWConnection`, `socket(`, `URLRequest`) in `Sources/`, `Packages/Quire/Sources/` or `App/`.
+  - No networking APIs (`URLSession`, `import Network`, `NWConnection`, `socket(`, `URLRequest`) in `Packages/FolioEngine/Sources/`, `Packages/Quire/Sources/` or `App/`.
   - Models are downloaded only by `make model`, never at runtime.
 - **Answer model:**
   - `mlx-community/Qwen3-4B-Instruct-2507-4bit` at revision `50d427756c6b1b2fe0c0a10f67fbda1fc8e82c1b`, with a context budget of 8192 tokens.
@@ -40,7 +40,7 @@
 - **Tests** use Swift Testing (`import Testing`, `@Test`, `#expect`, `#require`), like the existing suites.
 - **Commands:**
   - Quire: `swift test --package-path Packages/Quire`.
-  - Folio: `xcodebuild test -scheme Folio-Package -destination 'platform=macOS' -skipMacroValidation -derivedDataPath .build/xcode`. If `xcodebuild -list` names the all-targets scheme differently, use that name.
+  - Folio: `cd Packages/FolioEngine && xcodebuild test -scheme FolioEngine-Package -destination 'platform=macOS' -skipMacroValidation -derivedDataPath ../../.build/xcode -parallel-testing-enabled NO`.
   - App: `xcodebuild test -project App/Folio.xcodeproj -scheme Folio -destination 'platform=macOS' -skipMacroValidation -derivedDataPath .build/app`.
   - Single test: append `-only-testing:<Target>/<Suite>`.
 - **Commits** end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Stage files by name. Never `git add -A`, because `.claude/` and `.superpowers/` stay untracked.

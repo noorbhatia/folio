@@ -13,19 +13,19 @@ model:         ## Download the answer model into $(FOLIO_HOME)/model (dev-time; 
 fixtures:      ## Regenerate the test documents from their sources
 	Packages/Quire/scripts/make_fixtures.sh
 
-XCODEBUILD = -destination 'platform=macOS' -skipMacroValidation -derivedDataPath .build/xcode
+XCODEBUILD = -destination 'platform=macOS' -skipMacroValidation -derivedDataPath ../../.build/xcode
 PRODUCTS = .build/xcode/Build/Products
 APP = -project App/Folio.xcodeproj -scheme Folio -destination 'platform=macOS' -skipMacroValidation -derivedDataPath .build/app
 
 build:         ## xcodebuild, because SwiftPM's command line can't build MLX's Metal shaders
-	xcodebuild build -scheme folio -configuration Release $(XCODEBUILD)
+	cd Packages/FolioEngine && xcodebuild build -scheme folio -configuration Release $(XCODEBUILD)
 
 app:           ## Build the Mac app: .build/app/Build/Products/Debug/Folio.app
 	xcodebuild build $(APP)
 
 test:
 	swift test --package-path Packages/Quire
-	xcodebuild test -scheme Folio-Package $(XCODEBUILD) -parallel-testing-enabled NO  # parallel tests hang in Core AI (MPSGraph)
+	cd Packages/FolioEngine && xcodebuild test -scheme FolioEngine-Package $(XCODEBUILD) -parallel-testing-enabled NO  # parallel tests hang in Core AI (MPSGraph)
 	xcodebuild test $(APP) -parallel-testing-enabled NO
 
 install: build ## Copy folio and its resource bundles to $(PREFIX)
@@ -35,8 +35,8 @@ install: build ## Copy folio and its resource bundles to $(PREFIX)
 	@echo "Installed folio to $(PREFIX)"
 
 local-only:    ## Prove Folio needs no network: index, search and ask with networking denied
-	@! grep -rnE 'URLSession|import Network|NWConnection|socket\(|URLRequest' Sources Packages/Quire/Sources --include='*.swift' || (echo "networking API found" && false)
-	xcodebuild build -scheme folio -configuration Debug $(XCODEBUILD)
+	@! grep -rnE 'URLSession|import Network|NWConnection|socket\(|URLRequest' Packages/FolioEngine/Sources Packages/Quire/Sources App --include='*.swift' || (echo "networking API found" && false)
+	cd Packages/FolioEngine && xcodebuild build -scheme folio -configuration Debug $(XCODEBUILD)
 	rm -rf /tmp/folio-local-only
 	FOLIO_HOME=/tmp/folio-local-only sandbox-exec -p '(version 1)(allow default)(deny network*)' $(PRODUCTS)/Debug/folio add Packages/Quire/Tests/QuireTests/Fixtures/docs
 	FOLIO_HOME=/tmp/folio-local-only FOLIO_MODEL="$(FOLIO_HOME)/model" sandbox-exec -p '(version 1)(allow default)(deny network*)' $(PRODUCTS)/Debug/folio ask "how much is the security deposit?"

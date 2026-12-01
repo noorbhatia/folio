@@ -23,8 +23,18 @@ folio status                              # answer model, model availability, co
 make models    # once: converts bge-small + MiniLM to Core AI (needs uv; downloads at dev time only)
 make model     # once: downloads the Answer model (Qwen3-4B 4-bit, MLX) to ~/Library/Application Support/Folio/model
 make build     # xcodebuild, because MLX's Metal shaders need it (replaces swift build)
-make test      # Quire and Folio test suites, with xcodebuild (replaces swift test)
+make app       # the Mac app: .build/app/Build/Products/Debug/Folio.app
+make test      # Quire, FolioEngine and app test suites
 make install   # copies folio and its bundles to ~/.local/bin
+```
+
+## Layout
+
+```
+App/Folio.xcodeproj       the Mac app (open this in Xcode)
+Packages/FolioEngine/     the engine (library FolioEngine) and the folio CLI
+Packages/Quire/           the retrieval kit
+docs/                     primer, design specs, ADRs
 ```
 
 To use another Answer model folder, pass `--model <folder>` or set `FOLIO_MODEL`.

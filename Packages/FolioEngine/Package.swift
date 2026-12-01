@@ -2,14 +2,14 @@
 import PackageDescription
 
 let package = Package(
-    name: "Folio",
+    name: "FolioEngine",
     platforms: [.macOS("27.0")],
     products: [
         .library(name: "FolioEngine", targets: ["FolioEngine"]),
         .executable(name: "folio", targets: ["folio"]),
     ],
     dependencies: [
-        .package(path: "Packages/Quire"),
+        .package(path: "../Quire"),
         .package(url: "https://github.com/apple/swift-argument-parser", from: "1.5.0"),
         .package(url: "https://github.com/huggingface/AnyLanguageModel", from: "1.4.1", traits: ["MLX"]),
         // Added directly to work around a SwiftPM trait-resolution bug (ALM README).

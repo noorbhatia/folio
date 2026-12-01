@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		F0A000000000000000000034 /* FolioEngine in Frameworks */ = {isa = PBXBuildFile; productRef = F0A000000000000000000032 /* FolioEngine */; };
+		F0A000000000000000000074 /* FolioEngine in Frameworks */ = {isa = PBXBuildFile; productRef = F0A000000000000000000072 /* FolioEngine */; };
 		F0A000000000000000000035 /* Quire in Frameworks */ = {isa = PBXBuildFile; productRef = F0A000000000000000000033 /* Quire */; };
 /* End PBXBuildFile section */
 
@@ -44,7 +44,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				F0A000000000000000000034 /* FolioEngine in Frameworks */,
+				F0A000000000000000000074 /* FolioEngine in Frameworks */,
 				F0A000000000000000000035 /* Quire in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -97,7 +97,7 @@
 			);
 			name = Folio;
 			packageProductDependencies = (
-				F0A000000000000000000032 /* FolioEngine */,
+				F0A000000000000000000072 /* FolioEngine */,
 				F0A000000000000000000033 /* Quire */,
 			);
 			productName = Folio;
@@ -156,7 +156,7 @@
 			mainGroup = F0A000000000000000000002;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				F0A000000000000000000030 /* XCLocalSwiftPackageReference ".." */,
+				F0A000000000000000000070 /* XCLocalSwiftPackageReference "../Packages/FolioEngine" */,
 				F0A000000000000000000031 /* XCLocalSwiftPackageReference "../Packages/Quire" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -315,9 +315,9 @@
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
-		F0A000000000000000000030 /* XCLocalSwiftPackageReference ".." */ = {
+		F0A000000000000000000070 /* XCLocalSwiftPackageReference "../Packages/FolioEngine" */ = {
 			isa = XCLocalSwiftPackageReference;
-			relativePath = ..;
+			relativePath = ../Packages/FolioEngine;
 		};
 		F0A000000000000000000031 /* XCLocalSwiftPackageReference "../Packages/Quire" */ = {
 			isa = XCLocalSwiftPackageReference;
@@ -326,9 +326,9 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		F0A000000000000000000032 /* FolioEngine */ = {
+		F0A000000000000000000072 /* FolioEngine */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = F0A000000000000000000030 /* XCLocalSwiftPackageReference ".." */;
+			package = F0A000000000000000000070 /* XCLocalSwiftPackageReference "../Packages/FolioEngine" */;
 			productName = FolioEngine;
 		};
 		F0A000000000000000000033 /* Quire */ = {
