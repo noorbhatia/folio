@@ -18,38 +18,55 @@ import Quire
     private var task: Task<Void, Never>?
 
     var isRunning: Bool { task != nil }
+    /// Adds asked for during a run; they run, in order, once it ends.
+    private(set) var queued = 0
+    private var queue: [URL] = []
 
-    /// Adds `urls` (or, with none, resumes pending Documents). Ignored while a run is going.
+    /// Seconds left, from the time spent on the Documents before this one; nil until there is one.
+    nonisolated static func secondsLeft(elapsed: Duration, index: Int, total: Int) -> Int? {
+        guard index > 1 else { return nil }
+        let seconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
+        return Int((seconds / Double(index - 1) * Double(total - index + 1)).rounded())
+    }
+
+    /// Adds `urls` (or, with none, resumes pending Documents). During a run, `urls` wait their turn.
     func start(_ urls: [URL], in library: Library, then refresh: @escaping @MainActor () async -> Void) {
-        guard task == nil else { return }
+        guard task == nil else { queue += urls; queued = queue.count; return }
         report = nil
         task = Task {
             var report = Report()
+            var batch = urls
             let clock = ContinuousClock()
-            let start = clock.now
-            do {
-                for try await event in library.add(urls) {
-                    switch event {
-                    case .skipped(let path, _): report.skipped.append(path)
-                    case .duplicate(let path, _): report.duplicates.append(path)
-                    case .queued: break
-                    case .indexing(let name, let index, let total):
-                        let elapsed = Double((clock.now - start).components.seconds)
-                        let left = index > 1 ? Int(elapsed / Double(index - 1) * Double(total - index + 1)) : nil
-                        progress = Progress(index: index, total: total, name: name, secondsLeft: left)
-                    case .indexed:
-                        report.added += 1
-                        await refresh()
-                    case .failed(let name, let message): report.failed.append("\(name): \(message)")
-                    case .overLimit(let passages, _): report.overLimit = passages
+            while true {
+                let start = clock.now
+                do {
+                    for try await event in library.add(batch) {
+                        switch event {
+                        case .skipped(let path, _): report.skipped.append(path)
+                        case .duplicate(let path, let existing):
+                            report.duplicates.append("\((path as NSString).lastPathComponent) is already in your Library as \(existing)")
+                        case .queued: break
+                        case .indexing(let name, let index, let total):
+                            let left = Self.secondsLeft(elapsed: clock.now - start, index: index, total: total)
+                            progress = Progress(index: index, total: total, name: name, secondsLeft: left)
+                        case .indexed:
+                            report.added += 1
+                            await refresh()
+                        case .failed(let name, let message): report.failed.append("\(name): \(message)")
+                        case .overLimit(let passages, _): report.overLimit = passages
+                        }
                     }
+                } catch is CancellationError {
+                } catch {
+                    report.failed.append(error.localizedDescription)
                 }
-            } catch is CancellationError {
-            } catch {
-                report.failed.append(error.localizedDescription)
+                await refresh()
+                guard !Task.isCancelled else { return }  // stop() already ended this run
+                guard !queue.isEmpty else { break }
+                batch = queue
+                queue = []
+                queued = 0
             }
-            await refresh()
-            guard !Task.isCancelled else { return }  // stop() already ended this run
             self.report = report
             progress = nil
             task = nil
@@ -60,6 +77,8 @@ import Quire
         task?.cancel()
         task = nil
         progress = nil
+        queue = []
+        queued = 0
     }
 
     func dismissReport() { report = nil }

@@ -16,10 +16,13 @@ struct LibraryWindow: View {
         return matching.sorted(using: sortOrder)
     }
 
+    /// Only what the search shows: a selection can outlive the filter.
+    private var visibleSelection: Set<DocumentID> { selection.intersection(rows.map(\.id)) }
+
     var body: some View {
         @Bindable var app = app
         VStack(spacing: 0) {
-            if let progress = app.indexing.progress { ProgressStrip(progress: progress) { app.indexing.stop() } }
+            if let progress = app.indexing.progress { ProgressStrip(progress: progress, queued: app.indexing.queued) { app.indexing.stop() } }
             if let report = app.indexing.report { ReportBanner(report: report) { app.indexing.dismissReport() } }
             Table(rows, selection: $selection, sortOrder: $sortOrder) {
                 TableColumn("Name", value: \.displayName)
@@ -38,20 +41,20 @@ struct LibraryWindow: View {
         }
         .searchable(text: $search)
         .focusable()
-        .onDeleteCommand { if !selection.isEmpty { isConfirmingRemove = true } }
+        .onDeleteCommand { if !visibleSelection.isEmpty { isConfirmingRemove = true } }
         .toolbar {
             ToolbarItem { Button("Add", systemImage: "plus") { app.isAdding = true }.disabled(app.indexing.isRunning) }
-            ToolbarItem { Button("Remove", systemImage: "minus") { isConfirmingRemove = true }.disabled(selection.isEmpty) }
+            ToolbarItem { Button("Remove", systemImage: "minus") { isConfirmingRemove = true }.disabled(visibleSelection.isEmpty) }
         }
         .fileImporter(isPresented: $app.isAdding, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             if case .success(let urls) = result { app.add(urls) }
         }
         .fileDialogConfirmationLabel("Add")
-        .confirmationDialog("Remove \(selection.count) document\(selection.count == 1 ? "" : "s")?",
+        .confirmationDialog("Remove \(visibleSelection.count) document\(visibleSelection.count == 1 ? "" : "s")?",
                             isPresented: $isConfirmingRemove, titleVisibility: .visible) {
             Button("Remove", role: .destructive) {
-                let ids = selection
-                selection = []
+                let ids = visibleSelection
+                selection.subtract(ids)
                 Task { do { try await app.remove(ids) } catch { removeError = error.localizedDescription } }
             }
             Button("Cancel", role: .cancel) {}
@@ -94,6 +97,7 @@ private struct StatusCell: View {
 
 private struct ProgressStrip: View {
     let progress: Indexing.Progress
+    let queued: Int
     let stop: () -> Void
 
     private var eta: String {
@@ -104,7 +108,7 @@ private struct ProgressStrip: View {
     var body: some View {
         HStack {
             ProgressView(value: Double(progress.index - 1), total: Double(progress.total))
-            Text("Indexing \(progress.index) of \(progress.total)\(eta)").monospacedDigit()
+            Text("Indexing \(progress.index) of \(progress.total)\(eta)\(queued > 0 ? " · \(queued) more queued" : "")").monospacedDigit()
             Button("Stop", action: stop)
         }
         .padding(8)
@@ -125,10 +129,23 @@ private struct ReportBanner: View {
     }
 
     var body: some View {
-        HStack {
-            Text(summary).textSelection(.enabled)
-            Spacer()
-            Button("Dismiss", action: dismiss)
+        VStack(alignment: .leading) {
+            HStack {
+                Text(summary).textSelection(.enabled)
+                Spacer()
+                Button("Dismiss", action: dismiss)
+            }
+            if !(report.skipped.isEmpty && report.duplicates.isEmpty && report.failed.isEmpty) {
+                DisclosureGroup("Details") {
+                    VStack(alignment: .leading) {
+                        ForEach(report.skipped, id: \.self) { Text("\(($0 as NSString).lastPathComponent) skipped") }
+                        ForEach(report.duplicates, id: \.self) { Text($0) }
+                        ForEach(report.failed, id: \.self) { Text($0) }
+                    }
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
         }
         .padding(8)
         .background(.quaternary)
