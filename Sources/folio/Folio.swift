@@ -24,6 +24,18 @@ struct LibraryOptions: ParsableArguments {
         return URL.applicationSupportDirectory.appending(path: "Folio")
     }
 
+    @Option(name: .long, help: "MLX model folder. Default: $FOLIO_MODEL, or <home>/model.")
+    var model: String?
+
+    var modelDirectory: URL {
+        if let model { return Self.url(model) }
+        if let env = ProcessInfo.processInfo.environment["FOLIO_MODEL"], !env.isEmpty { return Self.url(env) }
+        return home.appending(path: "model")
+    }
+
+    /// The open model when its folder exists, else Apple's.
+    func answerModel() -> any LanguageModelPort { FolioEngine.answerModel(directory: modelDirectory) }
+
     var threads: ThreadStore { ThreadStore(directory: home.appending(path: "threads")) }
 
     /// A user-typed path, with ~ expanded.

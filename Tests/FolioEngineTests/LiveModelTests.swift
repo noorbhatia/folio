@@ -3,11 +3,11 @@ import Quire
 import Testing
 @testable import FolioEngine
 
-/// Runs only when Apple Intelligence's model is ready on this Mac.
-@Suite(.enabled(if: SystemLanguageModel.default.isAvailable, "Apple's on-device model isn't available"))
+/// Runs only when an answer model is ready: the MLX model folder, or Apple Intelligence's model.
+@Suite(.enabled(if: LiveModel.folder != nil || SystemLanguageModel.default.isAvailable, "no answer model: run make model"))
 struct LiveModelTests {
     func answerer() async throws -> Answerer {
-        Answerer(library: try await TestLibrary.shared.library(), model: AppleLanguageModel())
+        Answerer(library: try await TestLibrary.shared.library(), model: LiveModel.model())
     }
 
     @Test func answersAQuickQuestionWithCitations() async throws {
@@ -25,7 +25,7 @@ struct LiveModelTests {
     }
 
     @Test func reportsTheRealContextSize() async throws {
-        guard case .available(let contextSize) = await AppleLanguageModel().availability() else { return }
+        guard case .available(let contextSize) = await LiveModel.model().availability() else { return }
         #expect(contextSize >= 4096)
     }
 }

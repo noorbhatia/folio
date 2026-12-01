@@ -8,12 +8,15 @@ struct Status: AsyncParsableCommand {
     @OptionGroup var options: LibraryOptions
 
     func run() async throws {
-        let model = AppleLanguageModel()
+        let model = options.answerModel()
         switch await model.availability() {
         case .available(let contextSize):
-            print("Apple model    available · \(model.variantDescription) · context \(contextSize) tokens")
+            let name = model is OpenLanguageModel
+                ? (options.modelDirectory.path as NSString).abbreviatingWithTildeInPath + " · MLX"
+                : "available · " + ((model as? AppleLanguageModel)?.variantDescription ?? "")
+            print("Answer model   \(name) · context \(contextSize) tokens")
         case .unavailable(let reason):
-            print("Apple model    " + Terminal.yellow("unavailable (\(reason))") + Terminal.dim(" · search still works; answers need Apple Intelligence"))
+            print("Answer model   " + Terminal.yellow("unavailable (\(reason))") + Terminal.dim(" · search still works; run `make model` for answers"))
         }
         let status = try await options.open().status()
         for m in status.models {

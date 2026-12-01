@@ -29,14 +29,14 @@ struct Chat: AsyncParsableCommand {
         let store = options.threads
         var thread = try resume.map { try store.load($0) } ?? Thread()
         var mode: Mode = deep ? .deep : .quick
-        let model = AppleLanguageModel()
+        let model = options.answerModel()
         let answerer = Answerer(library: library, model: model, threshold: threshold)
         let interrupts = Interrupts()
 
         let documents = try await library.documents()
         var banner = "Folio · \(documents.count) documents · \(mode.rawValue) mode · /help for commands"
         if case .unavailable(let reason) = await model.availability() {
-            banner += "\n" + Terminal.yellow("Apple's model is unavailable (\(reason)): answers will be search-only.")
+            banner += "\n" + Terminal.yellow("The answer model is unavailable (\(reason)): answers will be search-only.")
         }
         print(Terminal.dim(banner))
         if let last = thread.turns.last { print(Terminal.dim("Resuming “\(thread.title)” · last: \(last.question)")) }

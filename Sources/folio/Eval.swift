@@ -15,7 +15,7 @@ struct Eval: AsyncParsableCommand {
     @OptionGroup var options: LibraryOptions
     @Argument(help: "A Golden Set (.jsonl). With --draft, where to write the draft (default: print it).") var golden: String?
     @Option(help: "Draft a Golden Set of this many questions from random passages of your library.") var draft: Int?
-    @Flag(help: "Also write answers with Apple's model and score them.") var answers = false
+    @Flag(help: "Also write answers with the answer model and score them.") var answers = false
     @Option(help: "Build a throwaway library from this folder instead of using yours.") var docs: String?
     @Option(name: .shortAndLong, help: "Candidates per search.") var k = 30
     @Flag(help: "Skip the re-ranker.") var noRerank = false
@@ -84,9 +84,9 @@ struct Eval: AsyncParsableCommand {
     }
 
     private func drafting(_ count: Int) async throws {
-        let model = AppleLanguageModel()
+        let model = options.answerModel()
         if case .unavailable(let reason) = await model.availability() {
-            throw FolioError("Drafting needs Apple's on-device model, which is unavailable (\(reason)).")
+            throw FolioError("Drafting needs the answer model, which is unavailable (\(reason)).")
         }
         let set = try await Drafter.draft(count, from: options.open(), model: model) { Terminal.progress("Drafting \($0)/\($1)…") }
         Terminal.clearProgress()
@@ -99,9 +99,9 @@ struct Eval: AsyncParsableCommand {
     }
 
     private func answerReport(_ set: GoldenSet, _ library: Library) async throws {
-        let model = AppleLanguageModel()
+        let model = options.answerModel()
         if case .unavailable(let reason) = await model.availability() {
-            print(Terminal.yellow("\nAnswers skipped: Apple's on-device model is unavailable (\(reason))."))
+            print(Terminal.yellow("\nAnswers skipped: the answer model is unavailable (\(reason))."))
             return
         }
         let report = try await Answerer(library: library, model: model, threshold: threshold).evaluate(set) {

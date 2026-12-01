@@ -25,7 +25,7 @@ struct AnswerPrinter {
             printClosest(closest, heading: "Closest passages")
         case .searchOnly(let reason, let hits):
             Terminal.clearProgress()
-            print(Terminal.yellow("Apple's on-device model is unavailable (\(reason)), so here are the best passages without a written answer."))
+            print(Terminal.yellow("The answer model is unavailable (\(reason)), so here are the best passages without a written answer."))
             print(Terminal.dim(Self.availabilityHint(reason)))
             printClosest(hits, heading: "Best passages")
         case .refused(let reason, let closest):
@@ -89,7 +89,7 @@ struct AnswerPrinter {
         switch reason {
         case "appleIntelligenceNotEnabled": "To get answers, turn on Apple Intelligence in System Settings › Apple Intelligence & Siri."
         case "deviceNotEligible": "This Mac doesn't support Apple Intelligence, so Folio can search but not write answers."
-        default: "Apple Intelligence is on, but its model isn't ready yet (it may still be downloading). Try again later."
+        default: "No answer model yet: run `make model`, or pass --model <folder>."
         }
     }
 

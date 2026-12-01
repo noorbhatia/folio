@@ -13,23 +13,26 @@ model:         ## Download the answer model into $(FOLIO_HOME)/model (dev-time; 
 fixtures:      ## Regenerate the test documents from their sources
 	Packages/Quire/scripts/make_fixtures.sh
 
-build:
-	swift build -c release
+XCODEBUILD = -destination 'platform=macOS' -skipMacroValidation -derivedDataPath .build/xcode
+PRODUCTS = .build/xcode/Build/Products
+
+build:         ## xcodebuild, because SwiftPM's command line can't build MLX's Metal shaders
+	xcodebuild build -scheme folio -configuration Release $(XCODEBUILD)
 
 test:
 	swift test --package-path Packages/Quire
-	swift test
+	xcodebuild test -scheme Folio-Package $(XCODEBUILD) -parallel-testing-enabled NO  # parallel tests hang in Core AI (MPSGraph)
 
-install: build ## Copy folio and Quire's model bundle to $(PREFIX)
-	mkdir -p $(PREFIX)
-	cp .build/release/folio $(PREFIX)/folio
-	rm -rf $(PREFIX)/Quire_Quire.bundle && cp -R .build/release/Quire_Quire.bundle $(PREFIX)/
+install: build ## Copy folio and its resource bundles to $(PREFIX)
+	mkdir -p "$(PREFIX)"
+	cp "$(PRODUCTS)/Release/folio" "$(PREFIX)/folio"
+	cp -R "$(PRODUCTS)"/Release/*.bundle "$(PREFIX)/"
 	@echo "Installed folio to $(PREFIX)"
 
 local-only:    ## Prove Folio needs no network: index, search and ask with networking denied
 	@! grep -rnE 'URLSession|import Network|NWConnection|socket\(|URLRequest' Sources Packages/Quire/Sources --include='*.swift' || (echo "networking API found" && false)
-	swift build
+	xcodebuild build -scheme folio -configuration Debug $(XCODEBUILD)
 	rm -rf /tmp/folio-local-only
-	FOLIO_HOME=/tmp/folio-local-only sandbox-exec -p '(version 1)(allow default)(deny network*)' .build/debug/folio add Packages/Quire/Tests/QuireTests/Fixtures/docs
-	FOLIO_HOME=/tmp/folio-local-only sandbox-exec -p '(version 1)(allow default)(deny network*)' .build/debug/folio ask "how much is the security deposit?"
+	FOLIO_HOME=/tmp/folio-local-only sandbox-exec -p '(version 1)(allow default)(deny network*)' $(PRODUCTS)/Debug/folio add Packages/Quire/Tests/QuireTests/Fixtures/docs
+	FOLIO_HOME=/tmp/folio-local-only FOLIO_MODEL="$(FOLIO_HOME)/model" sandbox-exec -p '(version 1)(allow default)(deny network*)' $(PRODUCTS)/Debug/folio ask "how much is the security deposit?"
 	@echo "OK: no networking APIs, and folio works with networking denied"

@@ -109,3 +109,15 @@ func evidenceCount(in prompt: String) -> Int {
 
 /// Our Thread, not Foundation's (the glossary term wins; clients disambiguate once per module).
 typealias Thread = FolioEngine.Thread
+
+enum LiveModel {
+    /// The MLX model folder: `$FOLIO_MODEL` (as `TEST_RUNNER_FOLIO_MODEL` under xcodebuild), else the one `make model` fills. Nil unless it holds a `config.json`.
+    static let folder: URL? = {
+        let path = ProcessInfo.processInfo.environment["FOLIO_MODEL"] ?? ""
+        let folder = path.isEmpty ? URL.applicationSupportDirectory.appending(path: "Folio/model") : URL(fileURLWithPath: path)
+        return FileManager.default.fileExists(atPath: folder.appending(path: "config.json").path) ? folder : nil
+    }()
+
+    /// The model the live tests use: the open one when its folder exists, else Apple's.
+    static func model() -> any LanguageModelPort { folder.map(answerModel(directory:)) ?? AppleLanguageModel() }
+}
