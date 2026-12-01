@@ -132,3 +132,15 @@ public struct ModelStatus: Sendable {
     public let preferredComputeUnit: String?
     public let loadSeconds: Double
 }
+
+extension DocumentInfo {
+    /// The formatted text that `Anchor.characters` index into (UTF-16 offsets of `.string`), or nil for a PDF (use PDFKit's page text).
+    public func sourceText() async throws -> NSAttributedString? {
+        kind == .pdf ? nil : try await Reader.attributed(fileURL, kind: kind)
+    }
+}
+
+extension Passage {
+    /// Quire's whitespace normalisation, to compare a range of the source text with a Passage's `text` or a saved quote.
+    public static func normalized(_ raw: String) -> String { Splitter.normalize(raw) }
+}

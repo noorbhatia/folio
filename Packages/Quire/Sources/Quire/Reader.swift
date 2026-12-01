@@ -15,14 +15,24 @@ enum Reader {
         case .pdf:
             guard let document = PDFDocument(url: url) else { throw QuireError.storage("unreadable PDF \(url.lastPathComponent)") }
             return (0..<document.pageCount).map { PageText(page: $0 + 1, text: document.page(at: $0)?.string ?? "") }
-        case .text, .markdown:
-            return [PageText(page: nil, text: try plainText(url))]
-        case .html:
-            // Apple's HTML importer must run on the main thread.
-            return [PageText(page: nil, text: try await MainActor.run { try attributedText(url, type: .html) })]
-        case .rtf, .word, .openDocument:
-            return [PageText(page: nil, text: try attributedText(url, type: documentType(url, kind)))]
+        case .text, .markdown, .html, .rtf, .word, .openDocument:
+            return [PageText(page: nil, text: try await attributed(url, kind: kind).string)]
         }
+    }
+
+    /// The formatted text of a non-PDF file, from the importer indexing uses, so `.string` offsets are what Anchors index.
+    static func attributed(_ url: URL, kind: DocumentKind) async throws -> sending NSAttributedString {
+        switch kind {
+        case .pdf: throw QuireError.storage("\(url.lastPathComponent) is a PDF; read it with PDFKit")
+        case .text, .markdown: return NSAttributedString(string: try plainText(url))
+        // Apple's HTML importer must run on the main thread.
+        case .html: return try await importHTML(url)
+        case .rtf, .word, .openDocument: return try attributedText(url, type: documentType(url, kind))
+        }
+    }
+
+    @MainActor private static func importHTML(_ url: URL) throws -> sending NSAttributedString {
+        try attributedText(url, type: .html)
     }
 
     private static func documentType(_ url: URL, _ kind: DocumentKind) -> NSAttributedString.DocumentType {
@@ -33,8 +43,8 @@ enum Reader {
         }
     }
 
-    private static func attributedText(_ url: URL, type: NSAttributedString.DocumentType) throws -> String {
-        try NSAttributedString(url: url, options: [.documentType: type], documentAttributes: nil).string
+    private static func attributedText(_ url: URL, type: NSAttributedString.DocumentType) throws -> NSAttributedString {
+        try NSAttributedString(url: url, options: [.documentType: type], documentAttributes: nil)
     }
 
     private static func plainText(_ url: URL) throws -> String {

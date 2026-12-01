@@ -200,6 +200,19 @@ struct LibraryTests {
         }
     }
 
+    @Test func sourceTextIsWhatAnchorsIndex() async throws {
+        let library = try await Fixtures.shared.library()
+        for document in try await library.documents() where document.kind != .pdf {
+            let text = try #require(try await document.sourceText())
+            let utf16 = Array(text.string.utf16)
+            for passage in try await library.passages(of: [document.id]) {
+                #expect(Passage.normalized(String(decoding: utf16[passage.anchor.characters], as: UTF16.self)) == passage.text)
+            }
+        }
+        let lease = try await Fixtures.shared.document(named: "lease.pdf")
+        #expect(try await lease.sourceText() == nil)
+    }
+
     @Test func passagesOfADocumentComeInDocumentOrder() async throws {
         let lease = try await Fixtures.shared.document(named: "lease.pdf")
         let passages = try await Fixtures.shared.library().passages(of: [lease.id])
