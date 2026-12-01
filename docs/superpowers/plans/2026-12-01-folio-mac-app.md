@@ -152,7 +152,7 @@
 **Files:**
 - Create:
   - `docs/adr/0005-open-answer-model-through-anylanguagemodel-mlx.md`
-  - `docs/research/2026-11-29-local-inference-engines.md`: the text of `.superpowers/inference-engines-survey-2026-11-29.md`, verbatim
+  - `docs/research/2026-11-29-local-inference-engines.md`: the text of `.superpowers/sdd/2026-12-01-folio-mac-app/inference-engines-survey-2026-11-29.md`, verbatim
 - Modify:
   - `README.md`
   - `GLOSSARY.md`
