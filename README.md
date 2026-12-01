@@ -1,6 +1,6 @@
 # Folio
 
-Ask questions about your own documents and get answers that cite the exact passages they came from. **Everything runs on your Mac.** Apple's on-device model writes the answers, and **Quire** (`Packages/Quire`), a standalone retrieval kit, finds the passages using search models on Core AI.
+Ask questions about your own documents and get answers that cite the exact passages they came from. **Everything runs on your Mac.** an open MLX model writes the answers (Apple's on-device model when it isn't installed), and **Quire** (`Packages/Quire`), a standalone retrieval kit, finds the passages using search models on Core AI.
 
 ```
 folio add ~/Documents/Contracts           # copy files or folders into the library and index them
@@ -9,21 +9,25 @@ folio ask --deep "@lease summarize the fees"   # @-tag documents; --deep reads a
 folio chat                                # follow-ups, sticky @tags, /deep, /quick, /all, /sources
 folio search "deposit" -k 5               # retrieval only, with every score
 folio eval my-golden.jsonl --answers      # the test bench (see below)
-folio status                              # model availability, context size, compute units
+folio status                              # answer model, model availability, context size, compute units
 ```
 
 ## Requirements
 
 - macOS 27 on Apple silicon, with Xcode 27 and the Metal Toolchain (for Core AI).
-- Apple Intelligence turned on for written answers. Without it, Folio still searches and shows the best passages.
+- The Answer model, installed with `make model` (about 2.3 GB, once). Without it, Folio uses Apple's on-device model if Apple Intelligence is on. With neither, Folio still searches and shows the best passages.
 
 ## Build
 
 ```
 make models    # once: converts bge-small + MiniLM to Core AI (needs uv; downloads at dev time only)
-make test      # Quire and Folio test suites
-make install   # copies folio and its model bundle to ~/.local/bin
+make model     # once: downloads the Answer model (Qwen3-4B 4-bit, MLX) to ~/Library/Application Support/Folio/model
+make build     # xcodebuild, because MLX's Metal shaders need it (replaces swift build)
+make test      # Quire and Folio test suites, with xcodebuild (replaces swift test)
+make install   # copies folio and its bundles to ~/.local/bin
 ```
+
+To use another Answer model folder, pass `--model <folder>` or set `FOLIO_MODEL`.
 
 Data lives in `~/Library/Application Support/Folio` (override with `--library` or `FOLIO_HOME`). That folder holds the library (your copied files plus one SQLite file) and saved chat threads.
 
@@ -53,8 +57,9 @@ A Golden Set is a JSON Lines file of questions paired with where their answers l
 
 ## Privacy
 
-There are no network calls in Folio or Quire, no telemetry, and no cloud models. To check it yourself:
+Folio and Quire make no network calls, there is no telemetry, and there are no cloud models. Some dependencies (AnyLanguageModel, swift-transformers and swift-huggingface) contain download code that Folio never calls: models load from a local folder, and are downloaded only by `make model` and `make models`. See ADR 0005. To check it yourself:
 
 ```
 sandbox-exec -p '(version 1)(allow default)(deny network*)' folio ask "…"
+make local-only   # greps for networking APIs, then runs add and ask with networking denied
 ```

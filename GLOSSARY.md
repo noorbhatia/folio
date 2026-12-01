@@ -23,6 +23,10 @@ _Avoid_: context, retrieved docs
 The written response to a Question, built only from its Evidence.
 _Avoid_: response, completion, reply
 
+**Answer model**:
+The language model that writes Answers. It's the open MLX model when its folder is installed, otherwise Apple's on-device model.
+_Avoid_: LLM, engine
+
 **Citation**:
 A marker like `[n]` in an Answer, pointing to one Passage of its Evidence.
 _Avoid_: reference, footnote, source link

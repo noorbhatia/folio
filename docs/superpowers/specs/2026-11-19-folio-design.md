@@ -3,7 +3,7 @@
 ## Context
 
 The user wants a private "ask my documents" tool for the Mac. You add documents, ask questions in plain English, and get well-formatted answers grounded in those documents, with citations. **Everything runs on the Mac**:
-- Apple's built-in model writes the answers, through FoundationModels.
+- An open MLX model writes the answers, through AnyLanguageModel (Apple's built-in model is the fallback). See ADR 0005, which supersedes the original FoundationModels-only design.
 - **Core AI** runs the search models, preferring the Neural Engine (ANE), in unified memory.
 
 It is built as **two Swift packages in one repo**:
@@ -31,7 +31,7 @@ Starting point: `/Users/noorbhatia/Desktop/noobzik/local-rag` is empty and not a
 | Search scope | **Everything, unless the question @-tags files.** |
 | Follow-ups | **Threads with follow-ups.** "Build for the best UX." |
 | Search engine | Our own hybrid search (keyword plus meaning, then re-rank), with the models running on **Core AI**. |
-| Core AI's role | **Search models only.** Apple's built-in model writes every Answer. |
+| Core AI's role | **Search models only.** An open MLX model writes every Answer, with Apple's built-in model as the fallback (ADR 0005). |
 | Retrieval packaging | **A separate package, as a full retrieval kit, named `Quire`**: readers, splitter, Core AI models and the search database. The name was kept after Concordance, Retriever and Verbatim were considered. |
 | OS | **macOS 27.0 minimum**, because Core AI needs it. |
 | Language | **English only.** |
@@ -531,6 +531,7 @@ protocol LanguageModelPort: Sendable {
 |---|---|---|
 | Defaults: 200/350 tokens, overlap 1, RRF k=60, re-ranker only | hit@1 100%, hit@5 100%, MRR 1.00; Not Found recall 100% with every answerable question kept; p50 13 ms | Keep |
 | Title prefix + 80-token passages | hit@1 96%, hit@5 100% | Rejected (worse) |
+| Answer model: Qwen3-4B-Instruct-2507 4-bit (MLX), `eval --answers` | answered 96%, Not Found 100%, uncited 0%, citation validity 100%; first token p50 0.3 s, total p50 0.5 s, p95 0.7 s; search p50 11 ms | Keep; prompts unchanged |
 | Re-rank scores | Answerable top scores range from −1.3 to 9.9; unanswerable from −11.1 to −8.3; suggested τ is −4.8 | `Library.suggestedNotFoundThreshold = −5` |
 
 This corpus is easy, so real tuning happens with `folio eval` on the user's own Library and a private Golden Set.

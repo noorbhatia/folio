@@ -48,3 +48,10 @@ These notes come from primary sources: Apple's documentation (read through sosum
 - **Foundation-Models-Framework-Lab**: a minimal RAG baseline.
 - **coreai-kit DocChat**: `LanguageModelSession(model:)` plus a retrieval tool.
 - **Minna** (impel-intelligence, Apache-2.0): a Mac app built on IrisSearch. The model searches through tools, citations appear in a sidebar, previews highlight the cited text, and it supports FoundationModels, MLX and cloud providers. It's our UX reference for the future Mac app.
+
+## Answer model availability and MLX (2026-12-01)
+- **Apple's model.** `SystemLanguageModel` reported `modelNotReady` from 2026-11-19, and `fm models` showed no ready model, so Answers could not be written. See ADR 0005.
+- **AnyLanguageModel (ALM)** gives one `LanguageModelSession` API over Apple's model and MLX, and its MLX trait builds on mlx-swift-lm and swift-transformers. We open the model from a local folder, so nothing is downloaded at run time.
+- **MLX needs Metal shaders**, which SwiftPM's command line can't build. We build and test Folio with `xcodebuild`, and install the `*.bundle` folders (the metallib) beside the binary.
+- **Model.** `mlx-community/Qwen3-4B-Instruct-2507-4bit` (about 2.3 GB), pinned by revision in `make model`. Folio uses an 8192-token context.
+- The survey of engines is in `docs/research/2026-11-29-local-inference-engines.md`.
