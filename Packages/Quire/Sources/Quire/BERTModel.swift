@@ -1,6 +1,24 @@
 import CoreAI
 import Foundation
 
+/// Core AI has deadlocked and stalled under overlapping inference, and actors are reentrant, so one FIFO gate
+/// admits a single inference call per process.
+private actor InferenceGate {
+    private var busy = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    func acquire() async {
+        if !busy { busy = true; return }
+        await withCheckedContinuation { waiters.append($0) }  // release() hands the gate over; busy stays true
+    }
+
+    func release() {
+        if waiters.isEmpty { busy = false } else { waiters.removeFirst().resume() }
+    }
+}
+
+private let inferenceGate = InferenceGate()
+
 /// A converted BERT-family model on Core AI. Each function has a fixed (batch, length) shape;
 /// rows are sorted by length and packed into the smallest function that fits.
 struct BERTModel: Sendable {
@@ -35,6 +53,18 @@ struct BERTModel: Sendable {
 
     /// One output row per input row, in input order.
     func run(_ rows: [WordPiece.Encoding]) async throws -> [[Float]] {
+        await inferenceGate.acquire()
+        do {
+            let results = try await runBatches(rows)
+            await inferenceGate.release()
+            return results
+        } catch {
+            await inferenceGate.release()
+            throw error
+        }
+    }
+
+    private func runBatches(_ rows: [WordPiece.Encoding]) async throws -> [[Float]] {
         var results = [[Float]](repeating: [], count: rows.count)
         let order = rows.indices.sorted { rows[$0].ids.count < rows[$1].ids.count }
         let maxBatch = functions.map(\.spec.batch).max() ?? 1
