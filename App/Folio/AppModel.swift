@@ -17,9 +17,14 @@ typealias Thread = FolioEngine.Thread
     private(set) var availability: ModelAvailability?
     /// The running or failed Answer: one at a time across the app, because one model is loaded.
     private(set) var asking: Asking?
+    /// How this launch's Not Found, search-only and refused Turns ended: the passages and reason a Turn doesn't save.
+    private(set) var endings: [UUID: AnswerState] = [:]
     let indexing = Indexing()
     /// Presents the add dialog.
     var isAdding = false
+    /// The `threads/` folder's modification date when `threads` was last loaded from it.
+    @ObservationIgnored private var threadsDate: Date?
+    @ObservationIgnored private var didResume = false
 
     init(home: URL, model: any LanguageModelPort) throws {
         self.home = home
@@ -41,10 +46,21 @@ typealias Thread = FolioEngine.Thread
     }
 
     /// Reloads the Documents, the Threads and the answer model's availability. A list that fails to load keeps its last value.
+    /// The Threads reload only when the `threads/` folder changed: saves are atomic, so every save or delete changes its date.
     func refresh() async {
         if let documents = try? await library.documents() { self.documents = documents }
-        if let threads = try? store.list() { self.threads = threads }
+        let date = threadsFolderDate()
+        if date == nil || date != threadsDate,
+           let threads = try? await Task.detached(operation: { [store] in try store.list() }).value,  // off the main actor
+           threadsFolderDate() == date {  // else a save or delete landed while decoding: keep ours; the next refresh reloads
+            self.threads = threads
+            threadsDate = date
+        }
         availability = await answerer.model.availability()
+    }
+
+    private func threadsFolderDate() -> Date? {
+        try? FileManager.default.attributesOfItem(atPath: store.directory.path)[.modificationDate] as? Date
     }
 }
 
@@ -54,8 +70,11 @@ extension AppModel {
         indexing.start(urls, in: library) { [self] in await refresh() }
     }
 
-    /// Resumes indexing if the last run left Documents pending (called once at launch).
+    /// Resumes indexing if the last run left Documents pending. Only the first call does anything: each new main window
+    /// calls it, and a later window mustn't restart a run the user stopped.
     func resumePending() async {
+        guard !didResume else { return }
+        didResume = true
         await refresh()
         if documents.contains(where: { $0.status == .pending }) { add([]) }
     }
@@ -65,6 +84,18 @@ extension AppModel {
         do { for id in ids { try await library.remove(id) } } catch { await refresh(); throw error }
         await refresh()
     }
+
+    /// Deletes a Thread's file. Undo saves it again.
+    func deleteThread(_ id: UUID, undoManager: UndoManager?) throws {
+        guard let thread = threads.first(where: { $0.id == id }) else { return }
+        try store.delete(id)
+        threads.removeAll { $0.id == id }
+        undoManager?.registerUndo(withTarget: self) { app in
+            try? app.store.save(thread)  // shortcut: a failed re-save leaves it deleted, silently; report it if that's ever seen
+            Task { await app.refresh() }
+        }
+        undoManager?.setActionName("Delete Thread")
+    }
 }
 
 extension AppModel {
@@ -73,12 +104,15 @@ extension AppModel {
     func ask(_ question: String, tags: Set<DocumentID>, mode: Mode, in thread: Thread,
              stopReading: StopReading = StopReading()) {
         if let asking, !asking.state.isDone { return }
-        let asking = Asking(threadID: thread.id, question: question, mode: mode, stopReading: stopReading)
+        let asking = Asking(threadID: thread.id, question: question, tags: tags, mode: mode, stopReading: stopReading)
         let events = answerer.answer(question, tags: tags, mode: mode, thread: thread, stopReading: stopReading)
         asking.task = Task {
             do {
                 for try await event in events {
                     guard !Task.isCancelled else { return }  // stopped: save nothing
+                    if case .finished(let turn) = event, asking.state.isDone {
+                        endings[turn.id] = asking.state  // before .finished replaces its phase
+                    }
                     asking.apply(event)
                     guard case .finished(let turn) = event else { continue }
                     var thread = thread
