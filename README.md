@@ -34,12 +34,16 @@ make install   # copies folio and its bundles to ~/.local/bin
 App/Folio.xcodeproj       the Mac app (open this in Xcode)
 Packages/FolioEngine/     the engine (library FolioEngine) and the folio CLI
 Packages/Quire/           the retrieval kit
-docs/                     primer, design specs, ADRs
+docs/                     RAG primer, research notes, plans
 ```
 
 To use another Answer model folder, pass `--model <folder>` or set `FOLIO_MODEL`.
 
 Data lives in `~/Library/Application Support/Folio` (override with `--library` or `FOLIO_HOME`). That folder holds the library (your copied files plus one SQLite file) and saved chat threads.
+
+## Mac app
+
+`App/Folio.xcodeproj` is the app; `Packages/FolioEngine` and `Packages/Quire` are the packages it uses. Open `App/Folio.xcodeproj` in Xcode, or run `make app`. The app shares the CLI's data folder (`~/Library/Application Support/Folio`, overridable with `FOLIO_HOME`), so both see the same library and threads. `make model` installs the answer model for both.
 
 ## How it works
 
@@ -50,7 +54,7 @@ Data lives in `~/Library/Application Support/Folio` (override with `--library` o
    - Otherwise, the best passages are packed into the model's real context size and the answer streams in with `[n]` citations. Every marker is checked against the passages that were actually sent.
    - Deep mode reads in batches (map) and then combines what it found (reduce).
 
-See `docs/rag-primer.md` for RAG in one page, `docs/superpowers/specs/` for the design, and `docs/adr/` with `Packages/Quire/docs/adr/` for the decisions behind it.
+See `docs/rag-primer.md` for RAG in one page.
 
 ## The test bench
 
@@ -67,7 +71,7 @@ A Golden Set is a JSON Lines file of questions paired with where their answers l
 
 ## Privacy
 
-Folio and Quire make no network calls, there is no telemetry, and there are no cloud models. Some dependencies (AnyLanguageModel, swift-transformers and swift-huggingface) contain download code that Folio never calls: models load from a local folder, and are downloaded only by `make model` and `make models`. See ADR 0005. To check it yourself:
+Folio's code (the app, FolioEngine and Quire) makes no network calls, there is no telemetry, and there are no cloud models. Some dependencies (AnyLanguageModel, mlx-swift-lm, swift-transformers and swift-huggingface) contain download code that Folio never calls: models load from a local folder, and are downloaded only by `make model` and `make models`. `make local-only` checks it. To check it yourself:
 
 ```
 sandbox-exec -p '(version 1)(allow default)(deny network*)' folio ask "…"

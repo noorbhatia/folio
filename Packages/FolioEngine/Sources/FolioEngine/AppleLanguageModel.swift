@@ -1,7 +1,7 @@
 import FoundationModels
 
 /// Apple's on-device foundation model through FoundationModels. Every call gets a fresh `LanguageModelSession`
-/// (see ADR 0001); a guardrail violation is retried once with permissive content transformations.
+/// so no context carries over; a guardrail violation is retried once with permissive content transformations.
 public struct AppleLanguageModel: LanguageModelPort {
     public init() {}
 

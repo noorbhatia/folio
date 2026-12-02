@@ -1,6 +1,6 @@
 import Accelerate
 
-/// Every Passage vector in one row-major matrix, searched exactly (see ADR 0002).
+/// Every Passage vector in one row-major matrix, searched exactly, with no approximate index.
 struct VectorIndex: Sendable {
     let dimension: Int
     private(set) var passageIDs: [Int64] = []

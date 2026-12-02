@@ -4,7 +4,7 @@ import Foundation
 
 /// A self-contained store of Documents (copied files) and their searchable Passages. Files go in; ranked Passages come out.
 public actor Library {
-    /// Above this many Passages, `add` warns (see ADR 0002).
+    /// Above this many Passages, `add` warns: the exact scan is only fast enough up to here.
     public static let passageLimit = 100_000
 
     public let directory: URL

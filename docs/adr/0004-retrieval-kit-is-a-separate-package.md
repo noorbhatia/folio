@@ -1,3 +1,0 @@
-# Retrieval is a separate package (Quire)
-
-The seam is "files in, ranked passages out". Quire owns ingestion, the search models, storage and search, and returns scores and Anchors. Folio owns everything that involves the language model: the Not Found threshold (τ), prompts, Citations and Threads. This split lets the Mac app and other projects reuse Quire, lets Quire's tests run without an LLM, and gives retrieval tuning one home. The cost: Quire requires macOS 27 (for Core AI), bundles the search models, and carries the biggest maintenance surface. There is no protocol between the two packages, because there is only one adapter.

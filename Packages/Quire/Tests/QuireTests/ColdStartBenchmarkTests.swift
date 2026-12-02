@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import Quire
 
-/// The Phase 1 cold-start check (Quire ADR 0002): loading 100k Passage vectors must stay well under 300 ms,
+/// The cold-start check: loading 100k Passage vectors must stay well under 300 ms,
 /// or the upgrade path (Float16 or a memory-mapped vector file) applies.
 struct ColdStartBenchmarkTests {
     @Test func loadsAHundredThousandVectorsQuickly() throws {
@@ -28,6 +28,6 @@ struct ColdStartBenchmarkTests {
         let elapsed = clock.now - start
         print("Loaded \(index.count) vectors in \(elapsed)")
         #expect(index.count == count)
-        #expect(elapsed < .milliseconds(300), "cold start took \(elapsed): apply the ADR 0002 upgrade path")
+        #expect(elapsed < .milliseconds(300), "cold start took \(elapsed): upgrade to Float16 or a memory-mapped vector file")
     }
 }

@@ -3,7 +3,7 @@ import Foundation
 import Tokenizers
 
 /// An open model run on this Mac with MLX, through AnyLanguageModel. It loads from `directory` only and never
-/// downloads anything (ADR 0002): `make model` fills the folder. Every call gets a fresh session (see ADR 0001).
+/// downloads anything: `make model` fills the folder. Every call gets a fresh session, so no context carries over.
 public struct OpenLanguageModel: LanguageModelPort {
     private let directory: URL
     /// AnyLanguageModel loads the weights on first use and keeps them in its shared cache, so calls share one load.
