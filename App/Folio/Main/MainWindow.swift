@@ -11,6 +11,7 @@ struct MainWindow: View {
     @State private var draft = Thread()
     /// The Source last clicked, for the inspector.
     @State private var source: SourceRef?
+    @State private var showsInspector = false
 
     private var thread: Thread { app.threads.first { $0.id.uuidString == selection } ?? draft }
 
@@ -18,13 +19,26 @@ struct MainWindow: View {
         NavigationSplitView {
             ThreadList(selection: $selection)
         } detail: {
-            ThreadView(thread: thread, onAsk: { selection = thread.id.uuidString }, onSource: { source = $0 })
-                .frame(minWidth: 480, minHeight: 360)
+            ThreadView(thread: thread, onAsk: { selection = thread.id.uuidString }, onSource: {
+                source = $0
+                showsInspector = true
+            })
+            .frame(minWidth: 480, minHeight: 360)
         }
         .navigationTitle(thread.turns.isEmpty ? "New Thread" : thread.title)
         .toolbar {
             ToolbarItem { Button("New Thread", systemImage: "square.and.pencil", action: newThread) }
             ToolbarItem { Button("Library", systemImage: "books.vertical") { openWindow(id: "library") } }
+        }
+        .inspector(isPresented: $showsInspector) {
+            Group {
+                if let source {
+                    SourceView(ref: source)
+                } else {
+                    ContentUnavailableView("Select a Source to see it in its Document", systemImage: "doc.text.magnifyingglass")
+                }
+            }
+            .inspectorColumnWidth(min: 320, ideal: 420, max: 720)
         }
         .focusedSceneValue(\.newThread, { newThread() })
         .onChange(of: scenePhase) { _, phase in
