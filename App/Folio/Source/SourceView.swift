@@ -20,8 +20,8 @@ struct SourceView: View {
                     .padding()
                 Divider()
                 switch shown.location {
-                case .pdf(let url, let page, let range): PDFPageView(url: url, page: page, range: range)
-                case .text(let text, let range): HighlightedTextView(text: text, range: range)
+                case .pdf(let url, let page, let range): PDFPageView(url: url, page: page, range: range, label: Self.spoken(shown.ref))
+                case .text(let text, let range): HighlightedTextView(text: text, range: range, label: Self.spoken(shown.ref))
                 case .changed(let quote): saved(quote, note: "This document changed after this answer.")
                 case .missing(let quote): saved(quote, note: "No longer in your Library.")
                 }
@@ -35,12 +35,24 @@ struct SourceView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay { if shown?.ref != ref { ProgressView() } }  // until the clicked Source is located
+        .overlay { if shown?.ref != ref { ProgressView().accessibilityLabel("Finding the Passage") } }  // until it's located
         // Again when its Document is removed or replaced, not only for a new Source.
         .task(id: [AnyHashable(ref), AnyHashable(app.documents.first { $0.id == ref.documentID })]) {
             let location = await SourceLocator.locate(ref, in: app.documents)
-            if !Task.isCancelled { shown = (ref, location) }  // else a newer Source is being located
+            guard !Task.isCancelled else { return }  // a newer Source is being located
+            shown = (ref, location)
+            let announcement: String = switch location {
+            case .pdf, .text: "Showing \(Self.spoken(ref))"
+            case .changed: "\(Self.spoken(ref)): this document changed after this answer"
+            case .missing: "\(Self.spoken(ref)): no longer in your Library"
+            }
+            AccessibilityNotification.Announcement(announcement).post()  // the highlight alone is only a colour
         }
+    }
+
+    /// How VoiceOver names a Source: "lease.pdf, page 4", or the name alone for text Documents.
+    private static func spoken(_ ref: SourceRef) -> String {
+        ref.documentName + (ref.anchor.page.map { ", page \($0)" } ?? "")
     }
 
     private func saved(_ quote: String, note: LocalizedStringKey) -> some View {

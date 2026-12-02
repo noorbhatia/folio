@@ -7,6 +7,8 @@ struct PDFPageView: NSViewRepresentable, Equatable {
     /// 1-based.
     let page: Int
     let range: NSRange
+    /// What VoiceOver calls the view: the Document and page.
+    let label: String
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -17,6 +19,7 @@ struct PDFPageView: NSViewRepresentable, Equatable {
     }
 
     func updateNSView(_ view: PDFView, context: Context) {
+        view.setAccessibilityLabel(label)
         let shown = context.coordinator.parent
         context.coordinator.parent = self
         guard shown != self else { return }  // only for a new location: other updates mustn't undo the reader's scrolling
@@ -26,7 +29,13 @@ struct PDFPageView: NSViewRepresentable, Equatable {
         selection?.color = .findHighlightColor  // unlike the reader's own selections
         view.highlightedSelections = selection.map { [$0] }
         Task {  // once it's laid out
-            if let selection { view.go(to: selection) } else { view.go(to: pdfPage) }
+            if let selection {
+                view.go(to: selection)
+                // Selected too, for VoiceOver and ⌘C; a copy, so changing the selection can't move the highlight.
+                view.setCurrentSelection(selection.copy() as? PDFSelection, animate: true)
+            } else {
+                view.go(to: pdfPage)
+            }
         }
     }
 
