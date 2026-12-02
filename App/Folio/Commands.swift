@@ -18,9 +18,12 @@ struct FolioCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("New Thread") { newThread?() }
-                .keyboardShortcut("n")
-                .disabled(newThread == nil)
+            // With no main window focused (say only the Library is open), a new main window opens on a new Thread:
+            // replacing .newItem took away File › New Window.
+            Button("New Thread") {
+                if let newThread { newThread() } else { openWindow(id: "main") }
+            }
+            .keyboardShortcut("n")
         }
         CommandGroup(after: .newItem) {
             // Opens the Library window and its add dialog.

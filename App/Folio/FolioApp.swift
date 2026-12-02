@@ -5,7 +5,7 @@ struct FolioApp: App {
     @State private var model = Result { try AppModel.live() }
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup(id: "main") {
             Opened(model) { MainWindow() }
                 .task { await model.appModel?.resumePending() }
         }

@@ -36,7 +36,7 @@ struct TurnView: View {
     @ViewBuilder private var answer: some View {
         Text(answerText(turn.answer, linked: true))
             .environment(\.openURL, OpenURLAction { url in
-                guard let number = citationNumber(url) else { return .systemAction }
+                guard let number = citationNumber(url) else { return .discarded }  // answerText already drops other links
                 if let citation = turn.evidence.first(where: { $0.number == number }) { onSource(SourceRef(citation)) }
                 return .handled
             })
@@ -101,8 +101,10 @@ struct AskingView: View {
             case .reading(let batch, let of, let documents):
                 Text(verbatim: "Reading \(batch) of \(of) · \(documents.joined(separator: ", "))")
                 ProgressView(value: Double(batch - 1), total: Double(of))
+                    .accessibilityLabel("Reading batch \(batch) of \(of)")
             case .writing:
                 Text(answerText(asking.state.text, linked: false))  // links come with the Citations, when it finishes
+                    .environment(\.openURL, OpenURLAction { _ in .discarded })
             case .failed(let message):
                 Label(message, systemImage: "exclamationmark.triangle")
                 Button("Retry", action: retry)

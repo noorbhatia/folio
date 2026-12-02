@@ -1,3 +1,4 @@
+import Accessibility
 import FolioEngine
 import Quire
 import SwiftUI
@@ -51,19 +52,22 @@ struct Composer: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .fixedSize()
-                if let running, running.threadID == thread.id {
+                if running?.threadID != thread.id {
+                    Button("Ask", action: ask)
+                        .buttonStyle(.borderedProminent)
+                        .disabled(running != nil || text.allSatisfy(\.isWhitespace))
+                        .help(running == nil ? "Ask the Question" : "An Answer is being written in another Thread")
+                }
+                // In every Thread, not just the answering one: a new Thread has no row to go back to until it saves.
+                if let running {
                     let action = StopAction(state: running.state, mode: running.mode)
                     Button("Stop", action: stop)
                         .keyboardShortcut(".", modifiers: .command)
                         .disabled(action == .none)
                         .help(help(action))
-                } else {
-                    Button("Ask", action: ask)
-                        .buttonStyle(.borderedProminent)
-                        .disabled(running != nil || text.allSatisfy(\.isWhitespace))
                 }
             }
-            if let problem { Text(problem).foregroundStyle(.red) }
+            if let problem { Text(problem).foregroundStyle(.red).accessibilityAddTraits(.isStaticText) }
         }
         .padding()
         .onExitCommand { stop() }
@@ -96,6 +100,7 @@ struct Composer: View {
         switch TagResolution.resolve(names, in: app.documents) {
         case .failure(let problem):
             self.problem = problem.message
+            AccessibilityNotification.Announcement(problem.message).post()
         case .success(let typed):
             let sent = Set(tags).union(typed)
             app.ask(question.isEmpty ? "Summarize this." : question, tags: sent, mode: mode, in: thread)
@@ -105,16 +110,17 @@ struct Composer: View {
         }
     }
 
-    /// Stops this Thread's Answer; a cancelled one's Question comes back into an empty field.
+    /// Stops the running Answer, whichever Thread it's in. A cancelled one's Question comes back only if it was asked
+    /// here, and only into an empty field.
     private func stop() {
-        guard running?.threadID == thread.id else { return }
-        if let question = app.stop(), text.allSatisfy(\.isWhitespace) { text = question }
+        guard let running else { return }
+        if let question = app.stop(), running.threadID == thread.id, text.allSatisfy(\.isWhitespace) { text = question }
     }
 
     private func help(_ action: StopAction) -> LocalizedStringKey {
         switch action {
         case .requestStopReading: "Answer from what’s been read so far"
-        case .cancel: "Stop, and put the Question back"
+        case .cancel: "Stop the Answer"
         case .none: "Writing the answer…"
         }
     }

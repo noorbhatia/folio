@@ -32,8 +32,9 @@ struct ThreadView: View {
                     LazyVStack(alignment: .leading, spacing: 32) {
                         ForEach(thread.turns) { TurnView(turn: $0, ending: app.endings[$0.id], onSource: onSource) }
                         if let asking {
-                            AskingView(asking: asking) {
-                                app.ask(asking.question, tags: asking.tags, mode: asking.mode, in: thread)
+                            AskingView(asking: asking) {  // Retry, without Documents removed since
+                                let tags = TagResolution.live(Array(asking.tags), in: app.documents).kept
+                                app.ask(asking.question, tags: Set(tags), mode: asking.mode, in: thread)
                             }
                         }
                     }
