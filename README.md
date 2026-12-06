@@ -69,6 +69,15 @@ A Golden Set is a JSON Lines file of questions paired with where their answers l
 - `folio eval ~/folio-golden.jsonl` reports hit@1/5, MRR, Not Found precision and recall, a suggested τ, and latency. Add `--answers` to score written answers too.
 - `folio eval golden.jsonl --docs <folder> --title-prefix --passage-tokens 120` tries a setting on a throwaway library.
 
+Judging answers with a model lives outside Folio, in `evals/`. Add `"answer": "<reference answer>"` to Golden Set items for Correctness, then:
+
+```
+folio eval golden.jsonl --export run.jsonl          # every Question's Answer, Evidence and search candidates
+cd evals && uv run judge.py ../run.jsonl --golden ../golden.jsonl --judge anthropic:claude-opus-5-5
+```
+
+`judge.py` runs LangChain's openevals RAG evaluators with their built-in prompts: correctness, helpfulness, groundedness and retrieval relevance. It also reports where the expected passage was lost (never a candidate, or re-ranked out of the top 5) and writes each verdict with the judge's reasoning to `run.judged.jsonl`. `--judge` takes any LangChain model string; for private documents use a local OpenAI-compatible server (`--judge openai:<model> --base-url http://localhost:8080/v1`), since a hosted judge sees the passages. `uv run pytest` tests the harness.
+
 ## Privacy
 
 Folio's code (the app, FolioEngine and Quire) makes no network calls, there is no telemetry, and there are no cloud models. Some dependencies (AnyLanguageModel, mlx-swift-lm, swift-transformers and swift-huggingface) contain download code that Folio never calls: models load from a local folder, and are downloaded only by `make model` and `make models`. `make local-only` checks it. To check it yourself:

@@ -10,3 +10,6 @@ Packages/Quire/Sources/Quire/Resources/Models/*
 !Packages/Quire/Sources/Quire/Resources/Models/.gitkeep
 Packages/Quire/scripts/.venv/
 Packages/Quire/scripts/work/
+evals/.venv/
+.pytest_cache/
+__pycache__/
