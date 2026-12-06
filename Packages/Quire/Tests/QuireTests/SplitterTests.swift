@@ -75,4 +75,45 @@ struct SplitterTests {
         #expect(passages.count >= 2)
         #expect(passages[1].text.hasPrefix("Epsilon zeta eta theta."))
     }
+
+    // MARK: Headings and paragraphs
+
+    func markdown(_ text: String) -> PageText {
+        PageText(page: nil, text: text, headings: Reader.headings(in: NSAttributedString(string: text), kind: .markdown))
+    }
+
+    @Test func aHeadingStartsANewPassage() {
+        let passages = splitter(target: 100, max: 200).split([markdown("# Alpha\nOne two three.\n# Beta\nFour five six.")])
+        #expect(passages.map(\.text) == ["# Alpha One two three.", "# Beta Four five six."])
+        #expect(passages.map(\.heading) == ["Alpha", "Beta"])
+    }
+
+    @Test func passagesCarryTheirHeadingPath() {
+        let text = "Intro line.\n# Guide\n## Starter\nFeed it daily.\n## Bake\nHot oven.\n# Notes ##\nMore."
+        let passages = splitter(target: 100, max: 200).split([markdown(text)])
+        #expect(passages.map(\.heading) == [nil, "Guide › Starter", "Guide › Bake", "Notes"])
+        #expect(passages[1].text == "# Guide ## Starter Feed it daily.")
+    }
+
+    @Test func endsAPassageAtAParagraphBreakOncePastHalfItsTarget() {
+        let text = "Alpha beta gamma delta epsilon zeta eta. Theta iota kappa.\n\nLambda mu nu xi."
+        let passages = splitter(target: 20, max: 40, overlap: 0).split([PageText(page: nil, text: text)])
+        #expect(passages.map(\.text) == ["Alpha beta gamma delta epsilon zeta eta. Theta iota kappa.", "Lambda mu nu xi."])
+    }
+
+    @Test func keepsAShortParagraphWithTheNextOne() {
+        let passages = splitter(target: 20, max: 40, overlap: 0).split([PageText(page: nil, text: "Alpha beta gamma.\n\nDelta epsilon zeta eta.")])
+        #expect(passages.map(\.text) == ["Alpha beta gamma. Delta epsilon zeta eta."])
+    }
+
+    @Test func readsHeadingsFromMarkdownAndHTML() async throws {
+        let md = try await Reader.read(Fixtures.docs.appending(path: "sourdough.md"), kind: .markdown)
+        #expect(md[0].headings.map(\.title) == ["Weekend Sourdough Loaf", "Ingredients", "Feeding the starter",
+                                                 "Bulk fermentation", "Shaping and proofing", "Baking"])
+        #expect(md[0].headings.map(\.level) == [1, 2, 2, 2, 2, 2])
+        let html = try await Reader.read(Fixtures.docs.appending(path: "kyoto-guide.html"), kind: .html)
+        #expect(html[0].headings.map(\.title) == ["A First-Timer's Guide to Kyoto", "When to go", "Getting around",
+                                                   "Must-see temples", "Etiquette"])
+        #expect(html[0].headings.map(\.level) == [1, 2, 2, 2, 2])
+    }
 }

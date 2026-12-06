@@ -101,7 +101,7 @@ public struct Configuration: Sendable, Codable, Equatable {
     public var maxPassageTokens = 350
     /// Sentences repeated at the start of the next Passage.
     public var overlapSentences = 1
-    /// Embed "<document> · p.<page>: <text>" instead of the bare text (cheap contextual retrieval).
+    /// Embed "<document> · p.<page> · <heading path>: <text>" instead of the bare text (cheap contextual retrieval).
     public var titlePrefix = false
     public var fusion = Fusion.rerankOnly
     /// BM25 weight of the document-name column; 0 searches passage text only.

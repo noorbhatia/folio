@@ -279,6 +279,6 @@ public actor Library {
 
     private func embeddingText(_ draft: DraftPassage, in document: String) -> String {
         guard configuration.titlePrefix else { return draft.text }
-        return document + (draft.page.map { " · p.\($0)" } ?? "") + ": " + draft.text
+        return [document, draft.page.map { "p.\($0)" }, draft.heading].compactMap { $0 }.joined(separator: " · ") + ": " + draft.text
     }
 }
