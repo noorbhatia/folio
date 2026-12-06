@@ -16,6 +16,7 @@ struct Eval: AsyncParsableCommand {
     @Argument(help: "A Golden Set (.jsonl). With --draft, where to write the draft (default: print it).") var golden: String?
     @Option(help: "Draft a Golden Set of this many questions from random passages of your library.") var draft: Int?
     @Flag(help: "Also write answers with the answer model and score them.") var answers = false
+    @Option(help: "Write every Question's Answer, Evidence and search candidates to this file as JSON Lines (implies --answers), for the judges in evals/.") var export: String?
     @Option(help: "Build a throwaway library from this folder instead of using yours.") var docs: String?
     @Option(name: .shortAndLong, help: "Candidates per search.") var k = 30
     @Flag(help: "Skip the re-ranker.") var noRerank = false
@@ -46,11 +47,17 @@ struct Eval: AsyncParsableCommand {
             for try await _ in library.add([LibraryOptions.url(docs)]) {}
             Terminal.clearProgress()
         }
-        try await report(set, library)
-        if answers { try await answerReport(set, library) }
+        let retrieval = try await report(set, library)
+        let answered = answers || export != nil ? try await answerReport(set, library) : nil
+        if let export {
+            let settings = EvalExport.Settings(k: k, rerank: !noRerank, threshold: threshold, configuration: configuration)
+            let records = EvalExport.records(set, retrieval: retrieval, answers: answered, settings: settings)
+            try EvalExport.jsonl(records).write(to: LibraryOptions.url(export), atomically: true, encoding: .utf8)
+            print("\nWrote \(records.count) records to \(export).")
+        }
     }
 
-    private func report(_ set: GoldenSet, _ library: Library) async throws {
+    private func report(_ set: GoldenSet, _ library: Library) async throws -> RetrievalReport {
         Terminal.progress("Searching \(set.items.count) questions…")
         let report = try await library.evaluate(set, limit: k, rerank: !noRerank, threshold: threshold)
         Terminal.clearProgress()
@@ -81,6 +88,7 @@ struct Eval: AsyncParsableCommand {
         for r in leaked {
             print("  ! \(r.item.q)" + Terminal.dim("  top score \(String(format: "%.2f", r.topScore ?? .nan))"))
         }
+        return report
     }
 
     private func drafting(_ count: Int) async throws {
@@ -98,11 +106,11 @@ struct Eval: AsyncParsableCommand {
         }
     }
 
-    private func answerReport(_ set: GoldenSet, _ library: Library) async throws {
+    private func answerReport(_ set: GoldenSet, _ library: Library) async throws -> AnswerReport? {
         let model = options.answerModel()
         if case .unavailable(let reason) = await model.availability() {
             print(Terminal.yellow("\nAnswers skipped: the answer model is unavailable (\(reason))."))
-            return
+            return nil
         }
         let report = try await Answerer(library: library, model: model, threshold: threshold).evaluate(set) {
             Terminal.progress("Answering \($0)/\($1)…")
@@ -117,6 +125,7 @@ struct Eval: AsyncParsableCommand {
                       report.totalP50.map { String(format: "total p50 %.1fs", $0) },
                       report.totalP95.map { String(format: "p95 %.1fs", $0) }].compactMap { $0 }
         if !timing.isEmpty { print(Terminal.bold("Latency   ") + "  " + timing.joined(separator: " · ")) }
+        return report
     }
 
     private func pct(_ x: Double) -> String { "\(Int((x * 100).rounded()))%" }

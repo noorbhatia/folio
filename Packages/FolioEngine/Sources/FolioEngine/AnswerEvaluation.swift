@@ -4,6 +4,8 @@ import Quire
 /// How well written Answers hold up against a Golden Set.
 public struct AnswerReport: Sendable {
     public struct Result: Sendable {
+        /// The item's position in the Golden Set.
+        public let index: Int
         public let item: GoldenSet.Item
         public let turn: Turn
         /// Whether the Answer contains every `contains` phrase; nil when the item lists none.
@@ -59,7 +61,7 @@ extension Answerer {
             guard let turn else { continue }
             let folded = GoldenSet.Item.Expectation.fold(turn.answer)
             let passed = item.contains.map { phrases in phrases.allSatisfy { folded.contains(GoldenSet.Item.Expectation.fold($0)) } }
-            results.append(.init(item: item, turn: turn, containsPassed: passed))
+            results.append(.init(index: index, item: item, turn: turn, containsPassed: passed))
         }
         return AnswerReport(results: results)
     }

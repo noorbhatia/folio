@@ -146,7 +146,7 @@ extension Library {
             let top = hits.first?.rerankScore
             results.append(.init(item: item, rank: rank, topScore: top,
                                  predictedNotFound: hits.isEmpty || (top.map { $0 < threshold } ?? false),
-                                 latency: latency, hits: Array(hits.prefix(10))))
+                                 latency: latency, hits: hits))
         }
         return RetrievalReport(results: results, threshold: threshold)
     }
