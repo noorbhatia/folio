@@ -43,9 +43,9 @@ def test_each_evaluator_gets_the_inputs_openevals_documents():
     inputs = judge.evaluator_inputs(RECORD, {"q": RECORD["q"], "answer": "$2,400"})
     context = "Deposit: $2,400.\n\nRent is due monthly."
     assert inputs == {
-        "correctness": {"inputs": RECORD["q"], "outputs": RECORD["answer"], "reference_outputs": "$2,400"},
-        "helpfulness": {"inputs": RECORD["q"], "outputs": RECORD["answer"]},
-        "groundedness": {"context": context, "outputs": RECORD["answer"]},
+        "correctness": {"inputs": RECORD["q"], "outputs": "It is $2,400.", "reference_outputs": "$2,400"},
+        "helpfulness": {"inputs": RECORD["q"], "outputs": "It is $2,400."},
+        "groundedness": {"context": context, "outputs": "It is $2,400."},
         "retrieval_relevance": {"inputs": RECORD["q"], "context": context},
     }
 
@@ -104,3 +104,19 @@ def test_rates_count_passes_out_of_graded_and_judge_errors_separately():
         {"evaluator": "helpfulness", "score": True},
     ]
     assert judge.rates(rows) == {"groundedness": (1, 2, 1), "helpfulness": (1, 1, 0)}
+
+
+def test_parallel_grading_keeps_the_order_and_the_verdicts():
+    def echo(**kwargs):
+        return {"score": True, "comment": kwargs.get("inputs") or kwargs.get("context")}
+
+    evaluators = dict.fromkeys(["correctness", "helpfulness", "groundedness", "retrieval_relevance"], echo)
+    pairs = [(dict(RECORD, index=i, q=f"Q{i}?"), {"q": f"Q{i}?", "answer": "a"}) for i in range(10)]
+    assert judge.grade(pairs, evaluators, workers=8) == judge.grade(pairs, evaluators, workers=1)
+
+
+def test_citation_markers_are_removed_from_the_answer_the_judge_sees():
+    record = dict(RECORD, answer="Use .task [2, 4, 5]. It cancels on disappear [1][3].")
+    inputs = judge.evaluator_inputs(record, {"q": RECORD["q"], "answer": ".task"})
+    assert {kwargs["outputs"] for name, kwargs in inputs.items() if "outputs" in kwargs} == {
+        "Use .task. It cancels on disappear."}

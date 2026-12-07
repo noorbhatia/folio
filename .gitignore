@@ -13,3 +13,6 @@ Packages/Quire/scripts/work/
 evals/.venv/
 .pytest_cache/
 __pycache__/
+.env
+.env.*
+evals/data/
