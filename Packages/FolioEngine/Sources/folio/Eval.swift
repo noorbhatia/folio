@@ -32,6 +32,7 @@ struct Eval: AsyncParsableCommand {
     func run() async throws {
         if let draft { return try await drafting(draft) }
         if searchOnly, answers { throw ValidationError("--search-only and --answers can't be used together.") }
+        if searchOnly, export == nil { throw ValidationError("--search-only only applies with --export.") }
         guard let golden else { throw ValidationError("Give a Golden Set (.jsonl), or --draft <n> to make one.") }
         let set = try GoldenSet(contentsOf: LibraryOptions.url(golden))
         var configuration = Configuration()

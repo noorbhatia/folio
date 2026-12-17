@@ -31,6 +31,8 @@ struct EvaluationTests {
         await #expect(throws: QuireError.self) {
             try await library.evaluate(unknown, limit: 10, rerank: false, threshold: Library.suggestedNotFoundThreshold)
         }
+        let empty = try GoldenSet(jsonl: "{\"q\": \"x\", \"in\": []}\n")
+        await #expect(throws: QuireError.invalidGoldenSet(line: 1, message: "item 1: \"in\" is empty")) { try await library.filters(for: empty) }
     }
 
     @Test func fixtureGoldenSetMeetsTheRegressionThresholds() async throws {

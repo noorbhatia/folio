@@ -143,9 +143,11 @@ extension Library {
         let byName = Dictionary(grouping: try documents(), by: \.displayName).mapValues { $0.map(\.id) }
         return try set.items.enumerated().map { offset, item in
             try item.in.map { names in
-                Set(try names.flatMap { name in
+                // An empty `in` would mean "no Document" to the search but "everything" to the Answerer's nil filter.
+                if names.isEmpty { throw QuireError.invalidGoldenSet(line: offset + 1, message: "item \(offset + 1): \"in\" is empty") }
+                return Set(try names.flatMap { name in
                     guard let ids = byName[name] else {
-                        throw QuireError.invalidGoldenSet(line: offset + 1, message: "\"in\" names no Document: \(name)")
+                        throw QuireError.invalidGoldenSet(line: offset + 1, message: "item \(offset + 1): \"in\" names no Document: \(name)")
                     }
                     return ids
                 })
