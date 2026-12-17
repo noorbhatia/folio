@@ -16,7 +16,8 @@ struct Eval: AsyncParsableCommand {
     @Argument(help: "A Golden Set (.jsonl). With --draft, where to write the draft (default: print it).") var golden: String?
     @Option(help: "Draft a Golden Set of this many questions from random passages of your library.") var draft: Int?
     @Flag(help: "Also write answers with the answer model and score them.") var answers = false
-    @Option(help: "Write every Question's Answer, Evidence and search candidates to this file as JSON Lines (implies --answers), for the judges in evals/.") var export: String?
+    @Option(help: "Write every Question's Answer, Evidence and search candidates to this file as JSON Lines (implies --answers unless --search-only), for the judges in evals/.") var export: String?
+    @Flag(help: "With --export: export search results only; don't write answers.") var searchOnly = false
     @Option(help: "Build a throwaway library from this folder instead of using yours.") var docs: String?
     @Option(name: .shortAndLong, help: "Candidates per search.") var k = 30
     @Flag(help: "Skip the re-ranker.") var noRerank = false
@@ -30,6 +31,7 @@ struct Eval: AsyncParsableCommand {
 
     func run() async throws {
         if let draft { return try await drafting(draft) }
+        if searchOnly, answers { throw ValidationError("--search-only and --answers can't be used together.") }
         guard let golden else { throw ValidationError("Give a Golden Set (.jsonl), or --draft <n> to make one.") }
         let set = try GoldenSet(contentsOf: LibraryOptions.url(golden))
         var configuration = Configuration()
@@ -52,7 +54,7 @@ struct Eval: AsyncParsableCommand {
             Terminal.clearProgress()
         }
         let retrieval = try await report(set, library)
-        let answered = answers || export != nil ? try await answerReport(set, library) : nil
+        let answered = answers || (export != nil && !searchOnly) ? try await answerReport(set, library) : nil
         if let export {
             let settings = EvalExport.Settings(k: k, rerank: !noRerank, threshold: threshold, configuration: configuration)
             let records = EvalExport.records(set, retrieval: retrieval, answers: answered, settings: settings)
