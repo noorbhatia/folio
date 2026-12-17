@@ -1,0 +1,15 @@
+{
+  "originHash" : "9ae428aadd2441978f059cbcde77bf93d39f563c2eb2a6d6b3b44c3e4cbbb6f8",
+  "pins" : [
+    {
+      "identity" : "usearch",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/unum-cloud/usearch",
+      "state" : {
+        "revision" : "40d127f472e9073875566f0e9308c0302b89100a",
+        "version" : "2.24.0"
+      }
+    }
+  ],
+  "version" : 3
+}

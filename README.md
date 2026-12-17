@@ -48,7 +48,7 @@ Data lives in `~/Library/Application Support/Folio` (override with `--library` o
 ## How it works
 
 1. **Indexing (Quire).** Files are read with PDFKit or `NSAttributedString`, then split into passages of about 200 tokens. Each passage records its exact page and character range. Passages are embedded with bge-small on Core AI, and stored in SQLite with an FTS5 keyword index.
-2. **Search (Quire).** BM25 keyword search and exact vector search are merged with Reciprocal Rank Fusion, then re-ranked by a cross-encoder.
+2. **Search (Quire).** BM25 keyword search and vector search are merged with Reciprocal Rank Fusion, then re-ranked by a cross-encoder. Up to 100,000 passages the vector search scans every vector; above that it walks an HNSW graph (USearch, Float16), saved next to the library as `vectors-<version>.usearch` and rebuilt from SQLite whenever it falls out of date.
 3. **Answers (FolioEngine).**
    - If nothing scores above the threshold, the answer is "Not found" and the model is never called.
    - Otherwise, the best passages are packed into the model's real context size and the answer streams in with `[n]` citations. Every marker is checked against the passages that were actually sent.
@@ -67,7 +67,8 @@ A Golden Set is a JSON Lines file of questions paired with where their answers l
 
 - `folio eval --draft 30 ~/folio-golden.jsonl` drafts questions from your own library for you to review.
 - `folio eval ~/folio-golden.jsonl` reports hit@1/5, MRR, Not Found precision and recall, a suggested τ, and latency. Add `--answers` to score written answers too.
-- `folio eval golden.jsonl --docs <folder> --title-prefix --passage-tokens 120` tries a setting on a throwaway library.
+- `folio eval golden.jsonl --docs <folder> --title-prefix --passage-tokens 120` tries a setting on a throwaway library. `--vector-index exact|approximate` compares the two vector searches.
+- `QUIRE_SCALE_BENCHMARK=250000,1000000 swift test -c release -Xswiftc -enable-testing --package-path Packages/Quire --filter scale` times both vector searches on synthetic libraries: build time, memory, latency and recall. It runs the Mac hard for minutes.
 
 Judging answers with a model lives outside Folio, in `evals/`. Add `"answer": "<reference answer>"` to Golden Set items for Correctness, then:
 

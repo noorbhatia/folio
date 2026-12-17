@@ -81,7 +81,7 @@ extension AppModel {
 
     /// Deletes the Library's copies; this can't be undone.
     func remove(_ ids: Set<DocumentID>) async throws {
-        do { for id in ids { try await library.remove(id) } } catch { await refresh(); throw error }
+        do { try await library.remove(ids) } catch { await refresh(); throw error }
         await refresh()
     }
 

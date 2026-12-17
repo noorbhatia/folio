@@ -24,6 +24,6 @@ struct Status: AsyncParsableCommand {
             print("\(m.role.padding(toLength: 15, withPad: " ", startingAt: 0))\(m.model) · \(preferred) · available: \(m.availableComputeUnits.joined(separator: ", ")) · loaded in \(String(format: "%.2f", m.loadSeconds))s")
         }
         print("Library        \(options.home.appending(path: "library").path)")
-        print("               \(status.documents) documents · \(status.passages) of \(status.passageLimit) passages" + (status.pendingDocuments > 0 ? Terminal.yellow(" · \(status.pendingDocuments) pending (run `folio add`)") : ""))
+        print("               \(status.documents) documents · \(status.passages) passages" + (status.pendingDocuments > 0 ? Terminal.yellow(" · \(status.pendingDocuments) pending (run `folio add`)") : ""))
     }
 }

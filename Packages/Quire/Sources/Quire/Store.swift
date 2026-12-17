@@ -115,7 +115,11 @@ final class Store {
                    [.text(status.rawValue), .optional(pageCount), error.map { .text($0) } ?? .null, .int(document)])
     }
 
-    func markAllPending() throws { try db.run("UPDATE documents SET status = 'pending'") }
+    /// New Passage settings or a new embedder: every saved vector index is stale too.
+    func markAllPending() throws {
+        try db.run("UPDATE documents SET status = 'pending'")
+        try renewVectorsVersion()
+    }
 
     func deleteDocument(_ document: Int64) throws {
         try db.transaction {
@@ -126,28 +130,50 @@ final class Store {
 
     // MARK: Passages
 
-    /// Replaces a Document's Passages, keyword entries and vectors. Call inside a transaction.
-    func replacePassages(of document: Int64, name: String, drafts: [DraftPassage], vectors: [[Float]]) throws {
+    /// Replaces a Document's Passages, keyword entries and vectors, and returns the new Passages' ids. Call inside a transaction.
+    @discardableResult
+    func replacePassages(of document: Int64, name: String, drafts: [DraftPassage], vectors: [[Float]]) throws -> [Int64] {
         try deletePassages(of: document)
         let insert = try db.prepare("""
             INSERT INTO passages(document_id, ordinal, page, char_start, char_end, text, token_count, vector)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """)
         let keywords = try db.prepare("INSERT INTO passages_fts(rowid, text, name) VALUES (?, ?, ?)")
+        var ids: [Int64] = []
         for (ordinal, (draft, vector)) in zip(drafts, vectors).enumerated() {
             try insert.bind([.int(document), .int(Int64(ordinal)), .optional(draft.page),
                              .int(Int64(draft.range.lowerBound)), .int(Int64(draft.range.upperBound)),
                              .text(draft.text), .int(Int64(draft.tokenCount)),
                              .blob(vector.withUnsafeBufferPointer { Data(buffer: $0) })])
             while try insert.step() {}
+            ids.append(db.lastInsertRowID)
             try keywords.bind([.int(db.lastInsertRowID), .text(draft.text), .text(name)])
             while try keywords.step() {}
         }
+        return ids
     }
 
+    /// Every change to Passages starts here, so it also renews `vectorsVersion`.
     func deletePassages(of document: Int64) throws {
         try db.run("DELETE FROM passages_fts WHERE rowid IN (SELECT id FROM passages WHERE document_id = ?)", [.int(document)])
         try db.run("DELETE FROM passages WHERE document_id = ?", [.int(document)])
+        try renewVectorsVersion()
+    }
+
+    /// A token renewed with every change to Passages, in the same transaction, so a saved vector index can tell
+    /// whether it is current. Random rather than a counter, so a restored or recreated database never matches an old file.
+    func vectorsVersion() throws -> String { try meta("vectors_version") ?? "none" }
+
+    private func renewVectorsVersion() throws {
+        try db.run("""
+            INSERT INTO meta(key, value) VALUES ('vectors_version', lower(hex(randomblob(8))))
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value
+            """)
+    }
+
+    /// The dimension of the stored vectors (Float32), or nil with no Passages.
+    func vectorDimension() throws -> Int? {
+        try db.query("SELECT length(vector) / 4 FROM passages WHERE vector IS NOT NULL LIMIT 1").first.map { Int($0.int(0)) }
     }
 
     func passageCount() throws -> Int { Int(try db.query("SELECT count(*) FROM passages").first?.int(0) ?? 0) }
@@ -183,15 +209,26 @@ final class Store {
         return try db.query(sql, [.text(match), .int(Int64(limit))]).map { $0.int(0) }
     }
 
-    func vectorIndex(dimension: Int) throws -> VectorIndex {
-        var index = VectorIndex(dimension: dimension)
+    /// Feeds every Passage vector with `dimension` dimensions to `body`, in id order, without holding them all.
+    func forEachVector(dimension: Int, _ body: (_ passage: Int64, _ document: Int64, _ vector: [Float]) throws -> Void) throws {
         let statement = try db.prepare("SELECT id, document_id, vector FROM passages ORDER BY id")
         try statement.bind([])
         while try statement.step() {
             let row = statement.row()
             let vector = (row.blob(2) ?? Data()).withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
-            if vector.count == dimension { index.append(passage: row.int(0), document: row.int(1), vector: vector) }
+            if vector.count == dimension { try body(row.int(0), row.int(1), vector) }
         }
-        return index
+    }
+
+    /// Every Passage's Document, read from the (document_id, ordinal) index rather than the much larger table.
+    func passageDocuments() throws -> [(id: Int64, document: Int64)] {
+        let statement = try db.prepare("SELECT id, document_id FROM passages ORDER BY document_id, ordinal")
+        try statement.bind([])
+        var pairs: [(id: Int64, document: Int64)] = []
+        while try statement.step() {
+            let row = statement.row()
+            pairs.append((row.int(0), row.int(1)))
+        }
+        return pairs
     }
 }

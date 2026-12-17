@@ -4,15 +4,15 @@ import Foundation
 
 /// A self-contained store of Documents (copied files) and their searchable Passages. Files go in; ranked Passages come out.
 public actor Library {
-    /// Above this many Passages, `add` warns: the exact scan is only fast enough up to here.
+    /// Up to this many Passages, scanning every vector is fast enough; above it, `.automatic` uses the HNSW graph.
     public static let passageLimit = 100_000
 
     public let directory: URL
     public let configuration: Configuration
     private let store: Store
     private var modelsTask: Task<SearchModels, Error>?
-    private var index: VectorIndex?
-    private var indexDataVersion: Int64 = -1
+    private var engine: (any VectorEngine)?
+    private var engineDataVersion: Int64 = -1
 
     private var files: URL { directory.appending(path: "files") }
 
@@ -51,11 +51,20 @@ public actor Library {
 
     public func documents() throws -> [DocumentInfo] { try store.documents().map { $0.info(in: files) } }
 
-    public func remove(_ id: DocumentID) throws {
-        guard let document = try store.document(id: id.rawValue) else { throw QuireError.documentNotFound(id.description) }
-        try store.deleteDocument(id.rawValue)
-        try? FileManager.default.removeItem(at: files.appending(path: document.fileName))
-        index = nil
+    /// Removes Documents together, so a big Library's saved graph is written once, not once per Document.
+    public func remove(_ ids: some Collection<DocumentID>) throws {
+        let documents = try ids.map { id in
+            guard let document = try store.document(id: id.rawValue) else { throw QuireError.documentNotFound(id.description) }
+            return document
+        }
+        guard !documents.isEmpty else { return }
+        try prepareEngineForWrites()
+        defer { saveEngine() }
+        for document in documents {
+            try store.deleteDocument(document.id)
+            try? FileManager.default.removeItem(at: files.appending(path: document.fileName))
+            updateEngine(document: document.id)
+        }
     }
 
     /// Every Passage of the given Documents, in document order, for whole-document reads.
@@ -101,7 +110,6 @@ public actor Library {
     public func search(_ query: String, in filter: Set<DocumentID>? = nil, limit: Int,
                        include extra: [PassageID] = [], rerank: Bool = true) async throws -> [Hit] {
         let models = try await loadedModels()
-        let index = try currentIndex(dimension: models.dimension)
         let documents = filter.map { Set($0.map(\.rawValue)) }
 
         var keywordRanks: [Int64: Int] = [:]
@@ -112,7 +120,9 @@ public actor Library {
         }
         var vectorScores: [Int64: Float] = [:]
         var vectorRanks: [Int64: Int] = [:]
-        for (rank, hit) in index.top(limit, for: try await models.embed(query: query), in: documents).enumerated() {
+        let queryVector = try await models.embed(query: query)
+        // No suspension between fetching the engine and searching it, so a concurrent write can't mutate it mid-search.
+        for (rank, hit) in try currentEngine(dimension: models.dimension).top(limit, for: queryVector, in: documents).enumerated() {
             vectorScores[hit.passage] = hit.score
             vectorRanks[hit.passage] = rank + 1
         }
@@ -151,12 +161,91 @@ public actor Library {
         do { return try await task.value } catch { modelsTask = nil; throw error }
     }
 
-    private func currentIndex(dimension: Int) throws -> VectorIndex {
+    // MARK: Vector engine
+
+    /// The vector engine, loaded on first use and again after another process changes the Library. Our own writes
+    /// update it in place (`updateEngine`), and don't change `data_version` for this connection.
+    private func currentEngine(dimension: Int) throws -> any VectorEngine {
         let version = try store.db.dataVersion()
-        if let index, version == indexDataVersion { return index }
-        let fresh = try store.vectorIndex(dimension: dimension)
-        (index, indexDataVersion) = (fresh, version)
+        if let engine, version == engineDataVersion, engine.dimension == dimension { return engine }
+        engine = nil
+        let fresh = try loadEngine(dimension: dimension)
+        (engine, engineDataVersion) = (fresh, version)
+        saveEngine()
         return fresh
+    }
+
+    private func loadEngine(dimension: Int) throws -> any VectorEngine {
+        guard try usesApproximateEngine() else {
+            var exact = ExactIndex(dimension: dimension)
+            try store.forEachVector(dimension: dimension) { exact.append(passage: $0, document: $1, vector: $2) }
+            return exact
+        }
+        let file = vectorsFile(version: try store.vectorsVersion())
+        if FileManager.default.fileExists(atPath: file.path) {
+            if let saved = try? HNSWIndex.load(from: file, dimension: dimension, passages: store.passageDocuments()) { return saved }
+            try? FileManager.default.removeItem(at: file)  // unreadable: let `saveEngine` replace it with the rebuild
+        }
+        let built = try HNSWIndex(dimension: dimension)
+        try store.forEachVector(dimension: dimension) { try built.append(passage: $0, document: $1, vector: $2) }
+        return built
+    }
+
+    private func usesApproximateEngine() throws -> Bool {
+        switch configuration.vectorIndex {
+        case .exact: false
+        case .approximate: true
+        case .automatic: try store.passageCount() > Self.passageLimit
+        }
+    }
+
+    /// The approximate engine is saved to disk, so it must see every write to stay loadable: load it before writing.
+    /// The exact engine reloads cheaply from SQLite, so it stays unloaded until a search needs it.
+    /// Takes the dimension from the stored vectors, so a write never waits on (or fails with) the search models.
+    private func prepareEngineForWrites() throws {
+        let approximate = try engine.map { $0 is HNSWIndex } ?? usesApproximateEngine()
+        if approximate, let dimension = try store.vectorDimension() { _ = try currentEngine(dimension: dimension) }
+    }
+
+    /// Mirrors a committed change to one Document's vectors in the loaded engine. If that fails, the engine is
+    /// dropped, and the next search reloads it from SQLite.
+    private func updateEngine(document: Int64, ids: [Int64] = [], vectors: [[Float]] = []) {
+        guard engine != nil else { return }
+        do {
+            try engine!.remove(document: document)
+            for (id, vector) in zip(ids, vectors) { try engine!.append(passage: id, document: document, vector: vector) }
+        } catch {
+            engine = nil
+        }
+    }
+
+    /// Saves the approximate engine for the next launch as `vectors-<version>.usearch`, so a file only ever loads
+    /// against the Passages it was built from. Skipped when another process wrote since the engine was loaded, since
+    /// those writes aren't in memory. Without a file, the next launch rebuilds from SQLite: slower, never wrong.
+    private func saveEngine() {
+        guard let hnsw = engine as? HNSWIndex else { return }
+        do {
+            let version = try store.vectorsVersion()
+            guard try store.db.dataVersion() == engineDataVersion else { return }
+            let file = vectorsFile(version: version)
+            guard !FileManager.default.fileExists(atPath: file.path) else { return }
+            let temporary = directory.appending(path: "\(file.lastPathComponent).\(UUID().uuidString).tmp")
+            defer { try? FileManager.default.removeItem(at: temporary) }
+            try hnsw.save(to: temporary)
+            guard rename(temporary.path, file.path) == 0 else { return }
+            for name in try FileManager.default.contentsOfDirectory(atPath: directory.path)
+            where Self.version(ofVectorsFile: name).map({ $0 != version }) == true {
+                try? FileManager.default.removeItem(at: directory.appending(path: name))
+            }
+        } catch {}
+    }
+
+    private func vectorsFile(version: String) -> URL { directory.appending(path: "vectors-\(version).usearch") }
+
+    /// The version in a saved engine's name, or in a temporary file's from an unfinished save.
+    private static func version(ofVectorsFile name: String) -> Substring? {
+        guard name.hasPrefix("vectors-") else { return nil }
+        return name.dropFirst("vectors-".count).prefix { $0 != "." }
     }
 
     private struct Candidate {
@@ -166,6 +255,7 @@ public actor Library {
     }
 
     private func performAdd(_ urls: [URL], emit: @Sendable (IndexingEvent) -> Void) async throws {
+        defer { saveEngine() }
         for candidate in candidates(from: urls, emit: emit) {
             try Task.checkCancellation()
             do {
@@ -220,13 +310,14 @@ public actor Library {
         if !FileManager.default.fileExists(atPath: copy.path) { try FileManager.default.copyItem(at: candidate.url, to: copy) }
         if let previous = try store.document(originalPath: candidate.url.path) {
             // The same file, edited since it was added: replace the stale version rather than keep both.
+            try prepareEngineForWrites()
             try store.replaceFile(of: previous.id, sha256: sha256, fileName: fileName, kind: candidate.kind)
             try? FileManager.default.removeItem(at: files.appending(path: previous.fileName))
+            updateEngine(document: previous.id)
         } else {
             try store.insertDocument(displayName: try uniqueName(for: candidate), originalPath: candidate.url.path,
                                      sha256: sha256, kind: candidate.kind, fileName: fileName)
         }
-        index = nil
     }
 
     /// The display name, with parent folders added until it's unique ("acme/lease.pdf").
@@ -247,6 +338,7 @@ public actor Library {
     private func indexPending(emit: @Sendable (IndexingEvent) -> Void) async throws {
         let pending = try store.documents(where: "d.status = 'pending'")
         guard !pending.isEmpty else { return }
+        try prepareEngineForWrites()
         emit(.queued(documents: pending.count))
         let models = try await loadedModels()
         let tokenizer = models.embedder.tokenizer
@@ -259,12 +351,13 @@ public actor Library {
                 let pages = try await Reader.read(files.appending(path: document.fileName), kind: document.kind)
                 let drafts = splitter.split(pages)
                 let vectors = try await models.embed(passages: drafts.map { embeddingText($0, in: document.displayName) })
-                try store.db.transaction {
-                    try store.replacePassages(of: document.id, name: document.displayName, drafts: drafts, vectors: vectors)
+                let ids = try store.db.transaction {
+                    let ids = try store.replacePassages(of: document.id, name: document.displayName, drafts: drafts, vectors: vectors)
                     try store.setStatus(of: document.id, drafts.isEmpty ? .noText : .indexed,
                                         pageCount: document.kind == .pdf ? pages.count : nil)
+                    return ids
                 }
-                index = nil
+                updateEngine(document: document.id, ids: ids, vectors: vectors)
                 if let row = try store.document(id: document.id) { emit(.indexed(row.info(in: files))) }
             } catch is CancellationError {
                 throw CancellationError()
@@ -274,7 +367,7 @@ public actor Library {
             }
         }
         let total = try store.passageCount()
-        if total > Self.passageLimit { emit(.overLimit(passages: total, limit: Self.passageLimit)) }
+        if configuration.vectorIndex == .exact, total > Self.passageLimit { emit(.overLimit(passages: total, limit: Self.passageLimit)) }
     }
 
     private func embeddingText(_ draft: DraftPassage, in document: String) -> String {

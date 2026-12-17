@@ -51,6 +51,7 @@ public enum EvalExport {
         public let titlePrefix: Bool
         public let fusion: String
         public let nameWeight: Double
+        public let vectorIndex: String
 
         public init(k: Int, rerank: Bool, threshold: Float, configuration: Configuration) {
             (self.k, self.rerank, self.threshold) = (k, rerank, threshold)
@@ -60,6 +61,7 @@ public enum EvalExport {
             titlePrefix = configuration.titlePrefix
             fusion = configuration.fusion.rawValue
             nameWeight = configuration.nameWeight
+            vectorIndex = configuration.vectorIndex.rawValue
         }
     }
 

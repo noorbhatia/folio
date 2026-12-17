@@ -12,6 +12,11 @@ enum Fixtures {
 
     /// One Library with every fixture document indexed, shared by tests that only read from it.
     static let shared = SharedLibrary()
+    static let sharedApproximate = SharedLibrary(configuration: .vectorIndex(.approximate))
+
+    static func shared(_ vectorIndex: Configuration.VectorIndex) -> SharedLibrary {
+        vectorIndex == .approximate ? sharedApproximate : shared
+    }
 
     static func events(_ stream: AsyncThrowingStream<IndexingEvent, Error>) async throws -> [IndexingEvent] {
         var events: [IndexingEvent] = []
@@ -25,13 +30,24 @@ enum Fixtures {
     }
 }
 
+extension Configuration {
+    static func vectorIndex(_ vectorIndex: VectorIndex) -> Configuration {
+        var configuration = Configuration()
+        configuration.vectorIndex = vectorIndex
+        return configuration
+    }
+}
+
 actor SharedLibrary {
+    let configuration: Configuration
     private var task: Task<Library, Error>?
+
+    init(configuration: Configuration = .default) { self.configuration = configuration }
 
     func library() async throws -> Library {
         if let task { return try await task.value }
         let task = Task {
-            let library = try Library(directory: Fixtures.temporaryDirectory())
+            let library = try Library(directory: Fixtures.temporaryDirectory(), configuration: configuration)
             _ = try await Fixtures.events(library.add([Fixtures.docs]))
             return library
         }
@@ -96,8 +112,9 @@ struct LibraryTests {
         #expect(try await library.documents().count == 1)
     }
 
-    @Test func reAddingAnEditedFileReplacesTheStaleVersion() async throws {
-        let library = try Library(directory: Fixtures.temporaryDirectory())
+    @Test(arguments: [Configuration.VectorIndex.exact, .approximate])
+    func reAddingAnEditedFileReplacesTheStaleVersion(vectorIndex: Configuration.VectorIndex) async throws {
+        let library = try Library(directory: Fixtures.temporaryDirectory(), configuration: .vectorIndex(vectorIndex))
         let file = Fixtures.temporaryDirectory().appending(path: "secret.txt")
         try Fixtures.write("The secret password for the vault is apple orchard.", to: file)
         _ = try await Fixtures.events(library.add([file]))
@@ -110,21 +127,26 @@ struct LibraryTests {
         #expect(!texts.contains { $0.contains("apple") })
     }
 
-    @Test func searchFindsThePassageThatAnswersTheQuestion() async throws {
-        let library = try await Fixtures.shared.library()
+    @Test(arguments: [Configuration.VectorIndex.exact, .approximate])
+    func searchFindsThePassageThatAnswersTheQuestion(vectorIndex: Configuration.VectorIndex) async throws {
+        let library = try await Fixtures.shared(vectorIndex).library()
         let hits = try await library.search("When can the tenant end the lease early?", limit: 30)
         let top = try #require(hits.first)
         #expect(top.passage.documentName == "lease.pdf")
         #expect(top.passage.text.contains("sixty (60) days"))
         #expect(top.passage.anchor.page != nil)
         #expect(top.rerankScore != nil)
+        #expect(top.vectorScore != nil)
     }
 
-    @Test func searchCanBeLimitedToChosenDocuments() async throws {
-        let handbook = try await Fixtures.shared.document(named: "handbook.odt")
-        let hits = try await Fixtures.shared.library().search("how long is the warranty on the battery", in: [handbook.id], limit: 10)
+    @Test(arguments: [Configuration.VectorIndex.exact, .approximate])
+    func searchCanBeLimitedToChosenDocuments(vectorIndex: Configuration.VectorIndex) async throws {
+        let shared = Fixtures.shared(vectorIndex)
+        let handbook = try await shared.document(named: "handbook.odt")
+        let hits = try await shared.library().search("how long is the warranty on the battery", in: [handbook.id], limit: 10)
         #expect(!hits.isEmpty)
         #expect(hits.allSatisfy { $0.passage.documentID == handbook.id })
+        #expect(hits.contains { $0.vectorScore != nil })
     }
 
     @Test func anUnrelatedQueryScoresFarBelowARelatedOne() async throws {
@@ -142,11 +164,12 @@ struct LibraryTests {
         #expect(hits.contains { $0.passage.id == extra.id })
     }
 
-    @Test func removingADocumentRemovesItFromSearch() async throws {
-        let library = try Library(directory: Fixtures.temporaryDirectory())
+    @Test(arguments: [Configuration.VectorIndex.exact, .approximate])
+    func removingADocumentRemovesItFromSearch(vectorIndex: Configuration.VectorIndex) async throws {
+        let library = try Library(directory: Fixtures.temporaryDirectory(), configuration: .vectorIndex(vectorIndex))
         _ = try await Fixtures.events(library.add([Fixtures.docs.appending(path: "warranty.doc"), Fixtures.docs.appending(path: "handbook.odt")]))
         let warranty = try #require(try await library.documents().first { $0.displayName == "warranty.doc" })
-        try await library.remove(warranty.id)
+        try await library.remove([warranty.id])
 
         #expect(try await library.documents().map(\.displayName) == ["handbook.odt"])
         #expect(!FileManager.default.fileExists(atPath: warranty.fileURL.path))
@@ -220,15 +243,67 @@ struct LibraryTests {
         #expect(passages.count == lease.passageCount)
     }
 
-    @Test func aLibraryOpenElsewhereSeesNewlyAddedDocuments() async throws {
+    @Test(arguments: [Configuration.VectorIndex.exact, .approximate])
+    func aLibraryOpenElsewhereSeesNewlyAddedDocuments(vectorIndex: Configuration.VectorIndex) async throws {
         // A long-running `folio chat` must see documents that `folio add` indexed in another process.
         let directory = Fixtures.temporaryDirectory()
-        let reader = try Library(directory: directory)
-        let writer = try Library(directory: directory)
+        let reader = try Library(directory: directory, configuration: .vectorIndex(vectorIndex))
+        let writer = try Library(directory: directory, configuration: .vectorIndex(vectorIndex))
         #expect(try await reader.search("bulk fermentation", limit: 5).isEmpty)
         _ = try await Fixtures.events(writer.add([Fixtures.docs.appending(path: "sourdough.md")]))
         let hits = try await reader.search("bulk fermentation", limit: 5)
         #expect(hits.first?.passage.documentName == "sourdough.md")
+        #expect(hits.first?.vectorScore != nil)
+    }
+
+    @Test func anApproximateLibraryReopensFromItsSavedGraph() async throws {
+        let directory = Fixtures.temporaryDirectory()
+        let first = try Library(directory: directory, configuration: .vectorIndex(.approximate))
+        _ = try await Fixtures.events(first.add([Fixtures.docs.appending(path: "lease.pdf"), Fixtures.docs.appending(path: "sourdough.md")]))
+
+        let reopened = try Library(directory: directory, configuration: .vectorIndex(.approximate))
+        let top = try #require(try await reopened.search("When can the tenant end the lease early?", limit: 30).first)
+        #expect(top.passage.text.contains("sixty (60) days"))
+        #expect(top.vectorScore != nil)
+        let lease = try #require(try await reopened.documents().first { $0.displayName == "lease.pdf" })
+        let within = try await reopened.search("When can the tenant end the lease early?", in: [lease.id], limit: 5)
+        #expect(within.allSatisfy { $0.passage.documentID == lease.id })
+        #expect(within.first?.vectorScore != nil)
+    }
+
+    @Test func aRecreatedLibraryIgnoresTheOldLibrarysGraph() async throws {
+        let directory = Fixtures.temporaryDirectory()
+        let old = try Library(directory: directory, configuration: .vectorIndex(.approximate))
+        _ = try await Fixtures.events(old.add([Fixtures.docs.appending(path: "sourdough.md")]))
+        for suffix in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(at: directory.appending(path: "library.sqlite\(suffix)")) }
+        // The new database reuses Passage ids, and the exact engine saves no graph to replace the old one.
+        let recreated = try Library(directory: directory, configuration: .vectorIndex(.exact))
+        _ = try await Fixtures.events(recreated.add([Fixtures.docs.appending(path: "lease.pdf")]))
+
+        let query = "When can the tenant end the lease early?"
+        let exact = try await recreated.search(query, limit: 30, rerank: false)
+        let approximate = try await Library(directory: directory, configuration: .vectorIndex(.approximate)).search(query, limit: 30, rerank: false)
+        let exactScores = Dictionary(uniqueKeysWithValues: exact.compactMap { hit in hit.vectorScore.map { (hit.passage.id.rawValue, $0) } })
+        let scored = approximate.compactMap { hit in hit.vectorScore.map { (hit.passage.id.rawValue, $0) } }
+        #expect(!scored.isEmpty)
+        for (id, score) in scored {
+            #expect(abs(score - (exactScores[id] ?? -1)) < 0.01, "passage \(id) scored from the deleted library's vectors")
+        }
+    }
+
+    @Test func anApproximateLibraryNeverServesAStaleGraph() async throws {
+        let directory = Fixtures.temporaryDirectory()
+        let approximate = try Library(directory: directory, configuration: .vectorIndex(.approximate))
+        _ = try await Fixtures.events(approximate.add([Fixtures.docs.appending(path: "sourdough.md")]))
+        // Another process adds a document with the exact engine, which saves no graph: the saved one is now stale.
+        let exact = try Library(directory: directory, configuration: .vectorIndex(.exact))
+        _ = try await Fixtures.events(exact.add([Fixtures.docs.appending(path: "lease.pdf")]))
+
+        for library in [approximate, try Library(directory: directory, configuration: .vectorIndex(.approximate))] {
+            let top = try #require(try await library.search("When can the tenant end the lease early?", limit: 30).first)
+            #expect(top.passage.documentName == "lease.pdf")
+            #expect(top.vectorScore != nil, "the vector engine is missing a Passage another process added")
+        }
     }
 
     @Test func samplePassagesSpreadAcrossDocuments() async throws {

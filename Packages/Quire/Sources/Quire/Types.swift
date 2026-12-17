@@ -106,8 +106,12 @@ public struct Configuration: Sendable, Codable, Equatable {
     public var fusion = Fusion.rerankOnly
     /// BM25 weight of the document-name column; 0 searches passage text only.
     public var nameWeight = 0.0
+    /// The vector search: `.automatic` scans every vector up to `Library.passageLimit` Passages, then walks an
+    /// approximate HNSW graph. Changing it never re-indexes.
+    public var vectorIndex = VectorIndex.automatic
 
     public enum Fusion: String, Sendable, Codable { case rerankOnly, rerankAndRetrieval }
+    public enum VectorIndex: String, Sendable, Codable, CaseIterable { case automatic, exact, approximate }
 
     public static let `default` = Configuration()
     public init() {}

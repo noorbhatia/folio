@@ -83,11 +83,10 @@ struct Remove: AsyncParsableCommand {
 
     func run() async throws {
         let library = try options.open()
-        for id in try await DocumentMatcher.resolve(names, in: library) ?? [] {
-            let name = try await library.documents().first { $0.id == id }?.displayName ?? id.description
-            try await library.remove(id)
-            print("Removed \(name)")
-        }
+        let ids = try await DocumentMatcher.resolve(names, in: library) ?? []
+        let documents = try await library.documents()
+        try await library.remove(ids)
+        for id in ids { print("Removed \(documents.first { $0.id == id }?.displayName ?? id.description)") }
     }
 }
 

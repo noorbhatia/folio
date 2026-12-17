@@ -25,6 +25,7 @@ struct Eval: AsyncParsableCommand {
     @Flag(help: "Experiment (with --docs): embed passages with their document name and page.") var titlePrefix = false
     @Flag(help: "Experiment: fuse the re-ranker's order with the retrieval order.") var fuseRetrieval = false
     @Option(help: "Experiment: BM25 weight of document names (0 = text only).") var nameWeight = 0.0
+    @Option(help: "Experiment: the vector search: automatic, exact, or approximate (the HNSW graph).") var vectorIndex = Configuration.VectorIndex.automatic
 
     func run() async throws {
         if let draft { return try await drafting(draft) }
@@ -33,6 +34,7 @@ struct Eval: AsyncParsableCommand {
         var configuration = Configuration()
         configuration.fusion = fuseRetrieval ? .rerankAndRetrieval : .rerankOnly
         configuration.nameWeight = nameWeight
+        configuration.vectorIndex = vectorIndex
         if docs == nil, passageTokens != nil || titlePrefix {
             throw ValidationError("--passage-tokens and --title-prefix re-index the library; use them with --docs.")
         }
@@ -131,3 +133,5 @@ struct Eval: AsyncParsableCommand {
     private func pct(_ x: Double) -> String { "\(Int((x * 100).rounded()))%" }
     private func ms(_ d: Duration) -> String { "\(Int(d / .milliseconds(1))) ms" }
 }
+
+extension Configuration.VectorIndex: ExpressibleByArgument {}
