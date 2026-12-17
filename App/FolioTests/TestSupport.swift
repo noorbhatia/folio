@@ -65,8 +65,10 @@ struct PendingLanguageModel: LanguageModelPort {
 }
 
 enum Fixtures {
-    /// Quire's fixture documents.
-    static let docs = URL(fileURLWithPath: #filePath)
+    /// Quire's fixture documents. `make test` copies them outside ~/Desktop and passes the path in: the ad-hoc signed
+    /// test host would otherwise hit a Desktop-folder privacy prompt on every build.
+    static let docs = ProcessInfo.processInfo.environment["FOLIO_FIXTURES_DOCS"].map { URL(fileURLWithPath: $0) }
+        ?? URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         .appending(path: "Packages/Quire/Tests/QuireTests/Fixtures/docs")
 

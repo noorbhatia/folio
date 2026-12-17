@@ -26,7 +26,8 @@ app:           ## Build the Mac app: .build/app/Build/Products/Debug/Folio.app
 test:
 	swift test --package-path Packages/Quire
 	cd Packages/FolioEngine && xcodebuild test -scheme FolioEngine-Package $(XCODEBUILD) -parallel-testing-enabled NO  # parallel tests hang in Core AI (MPSGraph)
-	xcodebuild test $(APP) -parallel-testing-enabled NO
+	rm -rf /tmp/folio-fixtures-docs && cp -R Packages/Quire/Tests/QuireTests/Fixtures/docs /tmp/folio-fixtures-docs  # the test host can't read ~/Desktop without a privacy prompt
+	TEST_RUNNER_FOLIO_FIXTURES_DOCS=/tmp/folio-fixtures-docs xcodebuild test $(APP) -parallel-testing-enabled NO
 
 install: build ## Copy folio and its resource bundles to $(PREFIX)
 	mkdir -p "$(PREFIX)"
