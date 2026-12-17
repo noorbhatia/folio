@@ -56,8 +56,10 @@ final class ScriptedLanguageModel: LanguageModelPort {
 }
 
 enum TestLibrary {
-    /// Quire's fixture documents, shared with this package's tests.
-    static let docs = URL(fileURLWithPath: #filePath)
+    /// Quire's fixture documents, shared with this package's tests. `make test` copies them outside ~/Desktop and passes the
+    /// path in: the test runner would otherwise hit a Desktop-folder privacy prompt.
+    static let docs = ProcessInfo.processInfo.environment["FOLIO_FIXTURES_DOCS"].map { URL(fileURLWithPath: $0) }
+        ?? URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         .appending(path: "../Quire/Tests/QuireTests/Fixtures/docs").standardized
 
