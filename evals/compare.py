@@ -44,8 +44,8 @@ def load(path):
 def render(a, b, name_a, name_b, golden=None):
     recall = vector_recall(a, b)
     out = [f"# {name_a} vs {name_b}", "",
-           f"- Vector top-30 recall ({name_b} against {name_a}): {pct(recall, 1) if recall is not None else 'n/a'}",
-           f"- Same top 5: {pct(sum(top5(x) == top5(y) for x, y in zip(a, b)), len(a))}", "",
+           f"- Vector-hit recall among the 30 candidates ({name_b} against {name_a}): {pct(recall, 1) if recall is not None else 'n/a'}",
+           f"- Same top 5: {pct(same_top5(a, b), 1)}", "",
            "## Search quality", "", "| Run | hit@1 | hit@5 | MRR |", "|---|---|---|---|"]
     for name, run in ((name_a, a), (name_b, b)):
         q = search_quality([r for r, item in join(run, golden) if not item.get("notFound")] if golden else run)

@@ -1,8 +1,8 @@
-"""Build Wikipedia "haystack" files around the eval books so a Folio library reaches ~250k passages, plus tagged Golden Sets.
+"""Build Wikipedia "haystack" files around the eval books so a Folio library reaches ~250k passages (~470 characters each, measured), plus tagged Golden Sets.
 
     uv run haystack.py [--passages 250000] [--files-only N]
 
-Each golden-tagged-*.jsonl item gains `"in"`: the 9 books plus some haystack files, so a question searches a 25k/100k-passage library.
+Each golden-tagged-*.jsonl item gains `"in"`: the 9 books plus some haystack files, so a question searches the books plus about 25k or 100k haystack passages (100 or 400 files of ~250 passages).
 Wikipedia text is CC BY-SA: everything lands in the git-ignored data/ folder.
 """
 
@@ -16,10 +16,10 @@ import pyarrow.parquet as pq
 
 DATA = Path("data")
 PARQUET = DATA / "wikipedia/20231101.simple/train-00000-of-00001.parquet"
-CHARS_PER_PASSAGE = 900
+CHARS_PER_PASSAGE = 470  # measured: ~466k passages from ~218 MB of text
 PASSAGES_PER_FILE = 250
 MIN_ARTICLE = 200
-TAGGED = {"golden-tagged-25k.jsonl": 100, "golden-tagged-100k.jsonl": 400}  # haystack files per question
+TAGGED = {"golden-tagged-25k.jsonl": 25_000, "golden-tagged-100k.jsonl": 100_000}  # haystack passages per question
 
 
 def download():
@@ -32,6 +32,8 @@ def build(max_passages, max_files):
     """Write articles into haystack/wiki-NNNN.md files of ~250 estimated passages; returns (file names, articles, characters)."""
     out = DATA / "haystack"
     out.mkdir(exist_ok=True)
+    for stale in out.glob("wiki-*.md"):
+        stale.unlink()
     max_chars = max_passages * CHARS_PER_PASSAGE
     file_chars = PASSAGES_PER_FILE * CHARS_PER_PASSAGE
     names, articles, total, current = [], 0, 0, None
@@ -58,7 +60,8 @@ def build(max_passages, max_files):
 
 def tag(books, haystack):
     items = [json.loads(line) for line in (DATA / "golden.jsonl").read_text().splitlines() if line.strip()]
-    for filename, count in TAGGED.items():
+    for filename, passages in TAGGED.items():
+        count = passages // PASSAGES_PER_FILE
         if len(haystack) < count:
             raise SystemExit(f"{filename} needs {count} haystack files, only {len(haystack)} were written")
         with (DATA / filename).open("w") as f:
