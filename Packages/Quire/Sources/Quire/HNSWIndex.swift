@@ -80,8 +80,8 @@ final class HNSWIndex: VectorEngine {
     func save(to url: URL) throws { try index.save(path: url.path) }
 
     /// Loads a saved graph. The file holds keys and vectors only, so `passages` maps each key back to its Document.
-    static func load(from url: URL, dimension: Int, passages: [(id: Int64, document: Int64)]) throws -> HNSWIndex {
-        let engine = try HNSWIndex(dimension: dimension)
+    static func load(from url: URL, dimension: Int, exactFilterLimit: Int = 20_000, passages: [(id: Int64, document: Int64)]) throws -> HNSWIndex {
+        let engine = try HNSWIndex(dimension: dimension, exactFilterLimit: exactFilterLimit)
         try engine.index.load(path: url.path)
         for (id, document) in passages {
             engine.documentOf[id] = document

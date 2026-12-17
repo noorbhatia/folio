@@ -67,6 +67,7 @@ A Golden Set is a JSON Lines file of questions paired with where their answers l
 
 - `folio eval --draft 30 ~/folio-golden.jsonl` drafts questions from your own library for you to review.
 - `folio eval ~/folio-golden.jsonl` reports hit@1/5, MRR, Not Found precision and recall, a suggested τ, and latency. Add `--answers` to score written answers too.
+- An item may add `"in": ["lease.pdf"]` (exact display names) to search only those documents; `folio eval --exact-filter-limit <n>` sets how small such a filter must be for the approximate search to scan it exactly.
 - `folio eval golden.jsonl --docs <folder> --title-prefix --passage-tokens 120` tries a setting on a throwaway library. `--vector-index exact|approximate` compares the two vector searches.
 - `QUIRE_SCALE_BENCHMARK=250000,1000000 swift test -c release -Xswiftc -enable-testing --package-path Packages/Quire --filter scale` times both vector searches on synthetic libraries: build time, memory, latency and recall. It runs the Mac hard for minutes.
 

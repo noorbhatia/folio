@@ -51,13 +51,14 @@ public struct AnswerReport: Sendable {
 }
 
 extension Answerer {
-    /// Answers every Golden Set Question (Quick, untagged) and scores the results.
+    /// Answers every Golden Set Question (Quick, tagged by the item's `in`) and scores the results.
     public func evaluate(_ set: GoldenSet, progress: @Sendable (Int, Int) -> Void = { _, _ in }) async throws -> AnswerReport {
         var results: [AnswerReport.Result] = []
+        let filters = try await library.filters(for: set)
         for (index, item) in set.items.enumerated() {
             progress(index + 1, set.items.count)
             var turn: Turn?
-            for try await event in answer(item.q) { if case .finished(let finished) = event { turn = finished } }
+            for try await event in answer(item.q, tags: filters[index]) { if case .finished(let finished) = event { turn = finished } }
             guard let turn else { continue }
             let folded = GoldenSet.Item.Expectation.fold(turn.answer)
             let passed = item.contains.map { phrases in phrases.allSatisfy { folded.contains(GoldenSet.Item.Expectation.fold($0)) } }

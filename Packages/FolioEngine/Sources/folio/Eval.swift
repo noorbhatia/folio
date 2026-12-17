@@ -8,7 +8,7 @@ struct Eval: AsyncParsableCommand {
         abstract: "Measure search (and answer) quality against a Golden Set.",
         discussion: """
             A Golden Set is JSON Lines: {"q": "...", "expect": [{"doc": "lease.pdf", "page": 4, "quote": "60 days"}]} \
-            or {"q": "...", "notFound": true}. Runs against your library, or against a throwaway library built from --docs.
+            or {"q": "...", "notFound": true}; add "in": ["lease.pdf"] to search only those documents. Runs against your library, or against a throwaway library built from --docs.
             """
     )
 
@@ -26,6 +26,7 @@ struct Eval: AsyncParsableCommand {
     @Flag(help: "Experiment: fuse the re-ranker's order with the retrieval order.") var fuseRetrieval = false
     @Option(help: "Experiment: BM25 weight of document names (0 = text only).") var nameWeight = 0.0
     @Option(help: "Experiment: the vector search: automatic, exact, or approximate (the HNSW graph).") var vectorIndex = Configuration.VectorIndex.automatic
+    @Option(help: "Experiment: with the approximate search, scan exactly when a filter covers at most this many passages.") var exactFilterLimit = Configuration().exactFilterLimit
 
     func run() async throws {
         if let draft { return try await drafting(draft) }
@@ -35,6 +36,7 @@ struct Eval: AsyncParsableCommand {
         configuration.fusion = fuseRetrieval ? .rerankAndRetrieval : .rerankOnly
         configuration.nameWeight = nameWeight
         configuration.vectorIndex = vectorIndex
+        configuration.exactFilterLimit = exactFilterLimit
         if docs == nil, passageTokens != nil || titlePrefix {
             throw ValidationError("--passage-tokens and --title-prefix re-index the library; use them with --docs.")
         }

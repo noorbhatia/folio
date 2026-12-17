@@ -183,10 +183,10 @@ public actor Library {
         }
         let file = vectorsFile(version: try store.vectorsVersion())
         if FileManager.default.fileExists(atPath: file.path) {
-            if let saved = try? HNSWIndex.load(from: file, dimension: dimension, passages: store.passageDocuments()) { return saved }
+            if let saved = try? HNSWIndex.load(from: file, dimension: dimension, exactFilterLimit: configuration.exactFilterLimit, passages: store.passageDocuments()) { return saved }
             try? FileManager.default.removeItem(at: file)  // unreadable: let `saveEngine` replace it with the rebuild
         }
-        let built = try HNSWIndex(dimension: dimension)
+        let built = try HNSWIndex(dimension: dimension, exactFilterLimit: configuration.exactFilterLimit)
         try store.forEachVector(dimension: dimension) { try built.append(passage: $0, document: $1, vector: $2) }
         return built
     }

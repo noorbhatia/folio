@@ -27,9 +27,11 @@ public struct GoldenSet: Sendable, Equatable {
         /// Phrases a written Answer should contain (checked by Folio's answer evaluation).
         public var contains: [String]?
         public var notFound: Bool?
+        /// Display names of the only Documents to search (exact match); nil searches the whole Library.
+        public var `in`: [String]?
 
-        public init(q: String, expect: [Expectation]? = nil, contains: [String]? = nil, notFound: Bool? = nil) {
-            (self.q, self.expect, self.contains, self.notFound) = (q, expect, contains, notFound)
+        public init(q: String, expect: [Expectation]? = nil, contains: [String]? = nil, notFound: Bool? = nil, in documents: [String]? = nil) {
+            (self.q, self.expect, self.contains, self.notFound, self.in) = (q, expect, contains, notFound, documents)
         }
 
         public var isNotFound: Bool { notFound == true }
@@ -135,12 +137,29 @@ extension Library {
     /// Folio's Answerer uses this as its default τ; recalibrate on your own Library with `folio eval`.
     public static let suggestedNotFoundThreshold: Float = -5
 
+    /// Each item's `in` names resolved to Document IDs (nil for items without `in`). An unknown name throws,
+    /// reporting the item's 1-based position.
+    public func filters(for set: GoldenSet) throws -> [Set<DocumentID>?] {
+        let byName = Dictionary(grouping: try documents(), by: \.displayName).mapValues { $0.map(\.id) }
+        return try set.items.enumerated().map { offset, item in
+            try item.in.map { names in
+                Set(try names.flatMap { name in
+                    guard let ids = byName[name] else {
+                        throw QuireError.invalidGoldenSet(line: offset + 1, message: "\"in\" names no Document: \(name)")
+                    }
+                    return ids
+                })
+            }
+        }
+    }
+
     public func evaluate(_ set: GoldenSet, limit: Int = 30, rerank: Bool = true, threshold: Float) async throws -> RetrievalReport {
         let clock = ContinuousClock()
         var results: [RetrievalReport.Result] = []
-        for item in set.items {
+        let filters = try filters(for: set)
+        for (item, filter) in zip(set.items, filters) {
             let start = clock.now
-            let hits = try await search(item.q, limit: limit, rerank: rerank)
+            let hits = try await search(item.q, in: filter, limit: limit, rerank: rerank)
             let latency = clock.now - start
             let rank = hits.firstIndex { hit in item.expect?.contains { $0.matches(hit.passage) } ?? false }.map { $0 + 1 }
             let top = hits.first?.rerankScore

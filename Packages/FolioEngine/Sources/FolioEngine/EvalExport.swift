@@ -52,6 +52,7 @@ public enum EvalExport {
         public let fusion: String
         public let nameWeight: Double
         public let vectorIndex: String
+        public let exactFilterLimit: Int
 
         public init(k: Int, rerank: Bool, threshold: Float, configuration: Configuration) {
             (self.k, self.rerank, self.threshold) = (k, rerank, threshold)
@@ -62,6 +63,7 @@ public enum EvalExport {
             fusion = configuration.fusion.rawValue
             nameWeight = configuration.nameWeight
             vectorIndex = configuration.vectorIndex.rawValue
+            exactFilterLimit = configuration.exactFilterLimit
         }
     }
 

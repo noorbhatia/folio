@@ -20,6 +20,19 @@ struct EvaluationTests {
         }
     }
 
+    @Test func taggedItemsSearchOnlyTheirDocumentsAndUnknownNamesThrow() async throws {
+        let library = try await Fixtures.shared.library()
+        let set = try GoldenSet(jsonl: "{\"q\": \"How much is the security deposit?\", \"in\": [\"sourdough.md\"]}\n")
+        let report = try await library.evaluate(set, limit: 10, rerank: false, threshold: Library.suggestedNotFoundThreshold)
+        #expect(!report.results[0].hits.isEmpty)
+        #expect(report.results[0].hits.allSatisfy { $0.passage.documentName == "sourdough.md" })
+
+        let unknown = try GoldenSet(jsonl: "{\"q\": \"x\"}\n{\"q\": \"y\", \"in\": [\"nope.pdf\"]}\n")
+        await #expect(throws: QuireError.self) {
+            try await library.evaluate(unknown, limit: 10, rerank: false, threshold: Library.suggestedNotFoundThreshold)
+        }
+    }
+
     @Test func fixtureGoldenSetMeetsTheRegressionThresholds() async throws {
         let library = try await Fixtures.shared.library()
         let report = try await library.evaluate(try Self.fixtureSet(), limit: 30, rerank: true, threshold: Library.suggestedNotFoundThreshold)

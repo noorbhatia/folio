@@ -109,6 +109,9 @@ public struct Configuration: Sendable, Codable, Equatable {
     /// The vector search: `.automatic` scans every vector up to `Library.passageLimit` Passages, then walks an
     /// approximate HNSW graph. Changing it never re-indexes.
     public var vectorIndex = VectorIndex.automatic
+    /// With the approximate engine, a search restricted to Documents holding at most this many Passages scans them
+    /// exactly instead of walking the graph. Changing it never re-indexes.
+    public var exactFilterLimit = 20_000
 
     public enum Fusion: String, Sendable, Codable { case rerankOnly, rerankAndRetrieval }
     public enum VectorIndex: String, Sendable, Codable, CaseIterable { case automatic, exact, approximate }
