@@ -22,10 +22,12 @@ struct ThreadView: View {
                     } actions: {
                         Button("Open Library") { openWindow(id: "library") }
                     }
+                    .frame(maxHeight: .infinity)
                 } else {
                     let count = app.documents.count
                     ContentUnavailableView("Ask anything about your \(count) document\(count == 1 ? "" : "s")",
                                            systemImage: "text.bubble", description: Text("Or use @ to pick some."))
+                        .frame(maxHeight: .infinity)  // otherwise the empty state sizes to fit and the composer floats mid-window
                 }
             } else {
                 ScrollView {
