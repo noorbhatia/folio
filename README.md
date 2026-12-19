@@ -4,6 +4,28 @@ Ask questions about your own documents and get answers that cite the exact passa
 
 Folio is a retrieval-augmented generation (RAG) system built as a native macOS app and CLI. It has no cloud models, no telemetry and no network calls; a sandboxed test proves it works with networking denied.
 
+## Demo
+
+![Folio's main window: threads in the sidebar, the question box with @-tags and Quick/Deep modes](docs/images/folio-app.png)
+
+A real session on the repository's sample documents (`folio chat`, answers by Qwen3-4B on-device, about 1 s each):
+
+```
+› How much is the security deposit, and when is it returned?
+The security deposit is $2,400, and it is returned within twenty-one (21) days after Tenant moves out,
+minus the cost of any damage beyond normal wear and tear. [1]
+
+Sources
+[1] lease.pdf · p.1 — "RESIDENTIAL LEASE AGREEMENT This Residential Lease Agreement is made between Harbor View Properties LLC …"
+
+› Can I keep a dog in the apartment?
+Yes, you can keep a dog in the apartment, but it must be under 40 pounds, and you must have prior written
+approval from the Landlord. A one-time pet fee of $300 applies. [1]
+
+Sources
+[1] lease.pdf · p.1 — "… Landlord pays for water, sewer and trash collection. 5. PETS Tenant may keep up to two cats …"
+```
+
 ## Highlights
 
 - **Hybrid retrieval:**
