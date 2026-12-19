@@ -1,6 +1,73 @@
 # Folio
 
-Ask questions about your own documents and get answers that cite the exact passages they came from. **Everything runs on your Mac.** an open MLX model writes the answers (Apple's on-device model when it isn't installed), and **Quire** (`Packages/Quire`), a standalone retrieval kit, finds the passages using search models on Core AI.
+Ask questions about your own documents and get answers that cite the exact passages they came from. **Everything runs on your Mac.** An open MLX model writes the answers (Apple's on-device model when it isn't installed), and **Quire** (`Packages/Quire`), a standalone retrieval kit, finds the passages using search models on Core AI.
+
+Folio is a retrieval-augmented generation (RAG) system built as a native macOS app and CLI. It has no cloud models, no telemetry and no network calls; a sandboxed test proves it works with networking denied.
+
+## Highlights
+
+- **Hybrid retrieval:**
+  - BM25 (SQLite FTS5) and bge-small-en-v1.5 vectors, merged with Reciprocal Rank Fusion.
+  - A MiniLM cross-encoder re-ranks the candidates.
+  - Heading-aware ~200-token passages, each anchored to its exact page and character range.
+- **Grounded answers:**
+  - Qwen3-4B (4-bit, MLX) writes answers with `[n]` citations, and every citation is checked against the passages actually sent.
+  - If nothing scores above a re-rank threshold, the answer is "Not found" and the model is never called.
+  - Deep mode reads whole documents with map-reduce.
+- **Measured:** a Golden Set test bench (hit@k, MRR, Not Found precision and recall), an LLM-judge harness, and benchmark reports in [`evals/results/`](evals/results/).
+- **Scales:** exact vector search up to 100k passages, an HNSW graph (USearch) above, benchmarked on a 470k-passage library.
+- **Native:** a SwiftUI app, a CLI and two Swift packages, with about 120 Swift tests and a Python eval harness.
+
+## Architecture
+
+```
+ files ──▶ Reader (PDFKit / NSAttributedString) ──▶ Splitter (~200-token, heading-aware passages)
+                                                       │
+                                     ┌─────────────────┴─────────────────┐
+                                     ▼                                   ▼
+                          SQLite FTS5 (BM25)              bge-small embeddings (Core AI)
+                                     │                     exact scan ≤100k │ HNSW >100k
+ question ──▶ (follow-ups rewritten) ┴──────────── RRF merge ──────────────┘
+                                                       ▼
+                                   MiniLM cross-encoder re-rank (Core AI)
+                                                       ▼
+                         best score < τ ? ──yes──▶ "Not found" (model not called)
+                                                       │ no
+                                                       ▼
+                   pack passages to the context budget ──▶ Qwen3-4B (MLX) ──▶ answer with [n] citations
+                                                                              (each [n] checked)
+```
+
+`Packages/Quire` does reading, splitting, indexing and search. `Packages/FolioEngine` does answers, threads and the `folio` CLI. `App/` is the SwiftUI app.
+
+## Results
+
+All measured on an Apple M5 Max.
+
+| What | Result | Report |
+|---|---|---|
+| Retrieval on 9 technical books (399 labelled questions) | hit@1 68%, hit@5 88%, MRR 0.77. The answer passage reaches the candidate pool 95% of the time; the re-ranker lifts top-5 from 80% to 88% | [retrieval baseline](evals/results/2026-12-19-retrieval-baseline.md) |
+| Answers (460 questions, LLM judge) | Correctness 90.4%, helpfulness 98.7%, groundedness 99.2%; all 60 unanswerable questions correctly refused | [baseline](evals/results/2026-12-07-baseline.md) |
+| Exact vs HNSW vector search at 470k passages | Same search time (p50 53 vs 54 ms); HNSW halves peak memory (2.1 → 0.86 GB); 93% of questions keep the same top 5 | [HNSW report](evals/results/2026-12-17-hnsw-470k.md) |
+
+## Design decisions
+
+- **On-device only:** documents never leave the Mac. That rules out cloud embedders, re-rankers and LLMs, and makes model size and memory first-class constraints.
+- **A fixed pipeline, not an agent:** a 4B local model is unreliable at multi-step tool use, and each extra step costs seconds. The research below found agentic loops add 1.5× time and 3.3× tokens for mixed quality at this size.
+- **Refuse before generating:** a re-rank threshold decides "Not found" so the model can't invent an answer from irrelevant passages. Calibrating that threshold turned out to depend on the library: a value tuned on long books refuses real answers in short personal documents. The threshold stays conservative until a mixed calibration set exists.
+- **HNSW only where it pays:** the 470k benchmark showed no speed gain over an exact scan, only a memory saving. The engine switches at 100k passages for memory, not speed.
+
+A survey of 2025–2026 state-of-the-art RAG pipelines, with a stage-by-stage comparison and a ranked roadmap, is in [`docs/research/reports/`](docs/research/reports/).
+
+## Limitations
+
+- **macOS 27 only**, on Apple silicon (Core AI and MLX).
+- **English-only** search models.
+- **No OCR yet:** scanned PDFs are marked "no text". Apple Vision's `RecognizeDocumentsRequest` is the next planned step.
+- **Citation checks are format-only:** a citation must point to a passage that was sent, but Folio doesn't yet check that the passage supports the sentence.
+- **Synthetic evaluation questions:** the main evaluation questions were written from the books (which can't be redistributed), so they likely favour keyword search. A public set (Qasper) is planned so results can be reproduced.
+
+## Usage
 
 ```
 folio add ~/Documents/Contracts           # copy files or folders into the library and index them
@@ -34,7 +101,8 @@ make install   # copies folio and its bundles to ~/.local/bin
 App/Folio.xcodeproj       the Mac app (open this in Xcode)
 Packages/FolioEngine/     the engine (library FolioEngine) and the folio CLI
 Packages/Quire/           the retrieval kit
-docs/                     RAG primer, research notes, plans
+evals/                    LLM-judge harness, run comparison, benchmark reports (Python, uv)
+docs/                     RAG primer, research notes and reports, implementation plans
 ```
 
 To use another Answer model folder, pass `--model <folder>` or set `FOLIO_MODEL`.
@@ -88,3 +156,21 @@ Folio's code (the app, FolioEngine and Quire) makes no network calls, there is n
 sandbox-exec -p '(version 1)(allow default)(deny network*)' folio ask "…"
 make local-only   # greps for networking APIs, then runs add and ask with networking denied
 ```
+
+## Licence
+
+Folio is released under the [MIT License](LICENSE).
+
+**Dependencies** are MIT- or Apache-2.0-licensed:
+- MIT: mlx-swift, mlx-swift-lm, yyjson.
+- Apache-2.0: AnyLanguageModel, swift-transformers, swift-huggingface, USearch, swift-argument-parser and others.
+
+**Models**, downloaded at build time and not included in this repository:
+
+| Model | Licence | Role |
+|---|---|---|
+| BAAI/bge-small-en-v1.5 | MIT | Embedder |
+| cross-encoder/ms-marco-MiniLM-L-6-v2 | Apache-2.0 | Re-ranker |
+| Qwen3-4B-Instruct-2507 | Apache-2.0 | Answer model |
+
+`make models` writes a NOTICE file with the exact model revisions.

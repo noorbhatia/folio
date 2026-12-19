@@ -1,3 +1,5 @@
+> Historical: the implementation plan the Mac app was built from (December 2026). It references specs and ADRs that were later folded into the README and code.
+
 # Folio Mac App Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
